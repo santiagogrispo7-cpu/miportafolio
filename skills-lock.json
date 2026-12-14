@@ -1,0 +1,40 @@
+{
+  "skills": {
+    "awwwards-motion": {
+      "commit": "7813819b603ddacfe0a90d599341069576a8d997",
+      "computedHash": "224dce6b019d7a7c7053fd812e34c776fd3940a2f56dfc6fc82e4f6b2376fb88",
+      "skillPath": "SKILL.md",
+      "source": "adamperlis/awwwards-motion",
+      "sourceType": "github"
+    },
+    "frontend": {
+      "commit": "14b74e13f167512a6cf206bbf1e394378339aba1",
+      "computedHash": "8610a1bdcdb8eb9dc044968672ed642152c38b17f5819eaefe9105b23a5cb0cb",
+      "skillPath": "skills/frontend/frontend/SKILL.md",
+      "source": "notque/vexjoy-agent",
+      "sourceType": "github"
+    },
+    "immersive-3d-web": {
+      "commit": "ed1afe7d05f593c6737d79145ba79c270cc5469b",
+      "computedHash": "96b45a12ecb8890edec8f671bb5ed0ac32c5b5971fd2b4e4db455c20944093da",
+      "skillPath": "SKILL.md",
+      "source": "Flaeren/immersive-3d-web",
+      "sourceType": "github"
+    },
+    "r3f-fundamentals": {
+      "commit": "4a11805f097396fb0b893172efd1e359e8051f92",
+      "computedHash": "a215fdf94bc96bf7e888b817e4ae494db318f3aca0d5266b11ca62c2d870e9d7",
+      "skillPath": "skills/r3f-fundamentals/SKILL.md",
+      "source": "EnzeD/r3f-skills",
+      "sourceType": "github"
+    },
+    "threejs-react-three-fiber": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "68a27f2c540653a732e8339b35a51d135fc26acbd9a4258e02cc301e2290f594",
+      "skillPath": "skills/threejs-react-three-fiber/SKILL.md",
+      "source": "cloudai-x/threejs-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -1,0 +1,62 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function openProjectDirectory(page: Page) {
+  if (page.viewportSize()!.width <= 430) {
+    await page.getByRole('navigation', { name: 'Navegación principal móvil' }).getByRole('button', { name: 'Proyectos' }).click()
+    await expect(page.getByRole('heading', { name: 'Elegí un edificio.' })).toBeVisible()
+  }
+}
+
+async function selectProject(page: Page, name: RegExp) {
+  await openProjectDirectory(page)
+  const projectButton = page.viewportSize()!.width <= 430
+    ? page.getByRole('button', { name })
+    : page.getByRole('navigation', { name: 'Zonas del mapa' }).getByRole('button', { name })
+  await projectButton.click()
+}
+
+test('renderiza la presentación y no desborda el viewport', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: /Santiago/i })).toBeVisible()
+  await expect(page.getByText('Desarrollador de software')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Navegación principal móvil' })).toHaveCount(page.viewportSize()!.width <= 430 ? 1 : 0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+})
+
+test('permite acceder a los cuatro proyectos desde el menú móvil', async ({ page }) => {
+  await page.goto('/')
+  await openProjectDirectory(page)
+  if (page.viewportSize()!.width > 430) await expect(page.getByRole('navigation', { name: 'Zonas del mapa' })).toBeVisible()
+  for (const name of ['Trámites', 'JC Barber', 'Pasajes', 'Rulito']) {
+    const projectButton = page.viewportSize()!.width <= 430
+      ? page.getByRole('button', { name: new RegExp(name) })
+      : page.getByRole('navigation', { name: 'Zonas del mapa' }).getByRole('button', { name: new RegExp(name) })
+    await expect(projectButton).toBeVisible()
+  }
+})
+
+test('abre una alternativa segura para proyecto sin publicación verificable', async ({ page }) => {
+  await page.goto('/')
+  await selectProject(page, /Trámites/)
+  await page.getByRole('button', { name: 'Explorar proyecto' }).click()
+  await expect(page.getByText('Sin demo pública verificable')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Volver al mapa' }).last()).toBeVisible()
+})
+
+test('muestra la página publicada de JC Barber dentro de la vista previa', async ({ page }) => {
+  await page.goto('/')
+  await selectProject(page, /JC Barber/)
+  await page.getByRole('button', { name: 'Explorar proyecto' }).click()
+  await expect(page.getByTitle('Página real de JC Barber')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Vista previa de JC Barber' }).getByRole('link', { name: /Visitar página web/ })).toHaveAttribute('href', 'https://jcbarber.vercel.app')
+  await page.getByRole('button', { name: 'Volver al mapa' }).last().click()
+  if (page.viewportSize()!.width <= 430) await expect(page.getByRole('navigation', { name: 'Navegación principal móvil' })).toBeVisible()
+})
+
+test('la vista tradicional conserva acceso a los proyectos', async ({ page }) => {
+  await page.goto('/')
+  const traditionalButton = page.getByRole('button', { name: 'Vista 2D' })
+  if (await traditionalButton.isVisible()) await traditionalButton.click()
+  await expect(page.getByText('Una ruta clara por')).toBeVisible()
+  await expect(page.getByText('Sistema de Pasajes Municipal')).toBeVisible()
+})
