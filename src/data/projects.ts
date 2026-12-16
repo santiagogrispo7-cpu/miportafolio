@@ -1,6 +1,8 @@
 export type ProjectStatus = 'confirmado' | 'no-verificable'
 export type BuildingType = 'municipal' | 'barberia' | 'transporte' | 'comercial'
 
+const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path}`
+
 export type Project = {
   id: 'tramites' | 'jcbarber' | 'pasajes' | 'rulito'
   name: string
@@ -34,7 +36,7 @@ export const projects: Project[] = [
     description: 'Proyecto indicado por el usuario para representar servicios y trámites de Baradero.',
     stack: [],
     github: 'https://github.com/Desarrrollobaradero/guia-tramites-Baradero',
-    logo: '/logos/baradero-tramites.svg',
+    logo: assetUrl('logos/baradero-tramites.svg'),
     position: [-4.3, 0.2, -1.8],
     accent: '#7eb8ff',
     building: 'municipal',
@@ -80,7 +82,7 @@ export const projects: Project[] = [
       'Avances del informe: fundación e interfaces en junio 2026, integración de backend, base de datos y módulos en julio, y sistema 100% operativo con deploy en agosto 2026.',
     ],
     github: 'https://github.com/Municipalidad-de-Baradero/Sistema-de-Pasajes-Municipal',
-    logo: '/logos/sitram.svg',
+    logo: assetUrl('logos/sitram.svg'),
     position: [-4.05, 0.2, 2.9],
     accent: '#1d7fd6',
     building: 'transporte',
