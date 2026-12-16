@@ -103,6 +103,87 @@ function BuildingBody({ type, accent }: { type: BuildingType; accent: string }) 
   </>
 }
 
+function useLogoTexture(url: string) {
+  const [texture, setTexture] = useState<THREE.Texture | null>(null)
+  const [aspect, setAspect] = useState(1)
+  useEffect(() => {
+    let alive = true
+    const loader = new THREE.TextureLoader()
+    loader.setCrossOrigin('anonymous')
+    loader.load(url, (tex) => {
+      if (!alive) return
+      tex.colorSpace = THREE.SRGBColorSpace
+      tex.anisotropy = 4
+      tex.needsUpdate = true
+      const image = tex.image as { width?: number; height?: number }
+      if (image?.width && image?.height) setAspect(image.width / image.height)
+      setTexture(tex)
+    }, undefined, () => {})
+    return () => { alive = false }
+  }, [url])
+  return { texture, aspect }
+}
+
+function LogoBadge({ url, accent, float = false }: { url: string; accent: string; float?: boolean }) {
+  const { texture, aspect } = useLogoTexture(url)
+  const ref = useRef<THREE.Group>(null)
+  const reducedMotion = usePortfolioStore((state) => state.reducedMotion)
+  const baseY = float ? 0.98 : 1.30
+  const maxSize = float ? 1.35 : 0.92
+  useFrame((state) => {
+    if (!ref.current || !texture) return
+    if (!reducedMotion) ref.current.rotation.y = state.clock.elapsedTime * 0.8
+    ref.current.position.y = baseY + Math.sin(state.clock.elapsedTime * 1.4) * (float ? 0.06 : 0.05)
+  })
+  if (!texture) return null
+  const width = float ? 1.35 : 0.92
+  const height = Math.min(maxSize, Math.max(0.24, width / aspect))
+  return (
+    <group ref={ref} position={float ? [0, 0.98, 0] : [0, 1.3, 0.98]}>
+      <mesh>
+        <boxGeometry args={[width + 0.07, height + 0.07, 0.05]} />
+        <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.32} metalness={0.2} roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 0, 0.027]}>
+        <planeGeometry args={[width, height]} />
+        <meshBasicMaterial map={texture} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 0, -0.027]} rotation-y={Math.PI}>
+        <planeGeometry args={[width, height]} />
+        <meshBasicMaterial map={texture} toneMapped={false} />
+      </mesh>
+    </group>
+  )
+}
+
+function LogoMedallion({ url, accent }: { url: string; accent: string }) {
+  const { texture } = useLogoTexture(url)
+  const ref = useRef<THREE.Group>(null)
+  const reducedMotion = usePortfolioStore((state) => state.reducedMotion)
+  useFrame((state) => {
+    if (!ref.current || !texture) return
+    if (!reducedMotion) ref.current.rotation.y = state.clock.elapsedTime * 0.7
+    ref.current.position.y = 0.84 + Math.sin(state.clock.elapsedTime * 1.3) * 0.05
+  })
+  if (!texture) return null
+  return (
+    <group ref={ref} position={[0, 0.84, 0]}>
+      <mesh rotation-x={Math.PI / 2}>
+        <cylinderGeometry args={[0.52, 0.52, 0.08, 64]} />
+        <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.3} metalness={0.3} roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 0, 0.042]}>
+        <circleGeometry args={[0.485, 64]} />
+        <meshBasicMaterial map={texture} transparent toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 0, -0.042]} rotation-y={Math.PI}>
+        <circleGeometry args={[0.485, 64]} />
+        <meshBasicMaterial map={texture} transparent toneMapped={false} />
+      </mesh>
+    </group>
+  )
+}
+
 function ProjectBuilding({ project, onSelect }: { project: Project; onSelect: (project: Project) => void }) {
   const [hovered, setHovered] = useState(false)
   const group = useRef<THREE.Group>(null)
@@ -118,15 +199,35 @@ function ProjectBuilding({ project, onSelect }: { project: Project; onSelect: (p
       onPointerOver={(event) => { event.stopPropagation(); setHovered(true); document.body.style.cursor = 'pointer' }}
       onPointerOut={() => { setHovered(false); document.body.style.cursor = 'default' }}
     >
-      <BuildingBody type={project.building} accent={project.accent} />
-      <mesh position={[0, 0.78, 0.68]} castShadow>
-        <boxGeometry args={[0.76, 0.58, 0.05]} />
-        <meshStandardMaterial color={hovered ? '#f6ffe0' : project.accent} emissive={project.accent} emissiveIntensity={hovered ? 0.72 : 0.26} metalness={0.18} roughness={0.26} />
-      </mesh>
-      <mesh position={[0, 0.78, 0.72]}>
-        <planeGeometry args={[0.6, 0.42]} />
-        <meshBasicMaterial color="#10201d" transparent opacity={0.92} />
-      </mesh>
+      {project.hideBuilding ? (
+        <>
+          <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0]}>
+            <circleGeometry args={[1.05, 48]} />
+            <meshStandardMaterial color="#12241f" roughness={0.9} />
+          </mesh>
+          {project.logo && ((project.logoShape ?? 'round') === 'round'
+            ? <LogoMedallion url={project.logo} accent={project.accent} />
+            : <LogoBadge url={project.logo} accent={project.accent} float />)}
+        </>
+      ) : (
+        <>
+          <BuildingBody type={project.building} accent={project.accent} />
+          {project.logo ? (
+            <LogoBadge url={project.logo} accent={project.accent} />
+          ) : (
+            <>
+              <mesh position={[0, 0.78, 0.68]} castShadow>
+                <boxGeometry args={[0.76, 0.58, 0.05]} />
+                <meshStandardMaterial color={hovered ? '#f6ffe0' : project.accent} emissive={project.accent} emissiveIntensity={hovered ? 0.72 : 0.26} metalness={0.18} roughness={0.26} />
+              </mesh>
+              <mesh position={[0, 0.78, 0.72]}>
+                <planeGeometry args={[0.6, 0.42]} />
+                <meshBasicMaterial color="#10201d" transparent opacity={0.92} />
+              </mesh>
+            </>
+          )}
+        </>
+      )}
       <mesh position={[0, 0.22, 0]} rotation-x={Math.PI / 2}>
         <torusGeometry args={[1.08, hovered ? 0.065 : 0.035, 8, 40]} />
         <meshBasicMaterial color={project.accent} transparent opacity={hovered ? 0.95 : 0.42} />

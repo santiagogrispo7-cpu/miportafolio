@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="300" viewBox="0 0 800 300" fill="none">
+  <defs>
+    <linearGradient id="baraderoBlueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#008ecc" />
+      <stop offset="100%" stop-color="#005a96" />
+    </linearGradient>
+    <linearGradient id="baraderoGreenGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3aae1f" />
+      <stop offset="100%" stop-color="#2d8c16" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="300" rx="30" fill="#f5f8f4" />
+  <rect x="7" y="7" width="786" height="286" rx="24" fill="none" stroke="#7eb8ff" stroke-width="6" />
+  <g transform="translate(400,150) scale(1.6) translate(-255,-80)">
+    <text x="310" y="44" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif" font-size="19" font-weight="800" letter-spacing="1.5" fill="#0f2b46" text-anchor="middle">MUNICIPIO DE</text>
+    <text x="250" y="88" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif" font-size="52" font-weight="900" letter-spacing="-0.5" fill="#0b1f33" text-anchor="middle">BARADERO</text>
+    <path d="M 40 108 C 120 84, 210 92, 330 105 C 390 111, 435 106, 465 92 C 435 116, 370 128, 305 125 C 215 122, 140 135, 40 108 Z" fill="url(#baraderoBlueGrad)" />
+    <path d="M 120 120 C 195 114, 280 118, 385 110 C 425 107, 455 100, 470 94 C 450 114, 400 124, 340 126 C 255 129, 185 133, 120 120 Z" fill="url(#baraderoGreenGrad)" />
+  </g>
+</svg>

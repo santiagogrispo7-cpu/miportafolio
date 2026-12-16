@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+﻿import { expect, test, type Page } from '@playwright/test'
 
 async function openProjectDirectory(page: Page) {
   if (page.viewportSize()!.width <= 430) {
@@ -27,7 +27,7 @@ test('permite acceder a los cuatro proyectos desde el menú móvil', async ({ pa
   await page.goto('/')
   await openProjectDirectory(page)
   if (page.viewportSize()!.width > 430) await expect(page.getByRole('navigation', { name: 'Zonas del mapa' })).toBeVisible()
-  for (const name of ['Trámites', 'JC Barber', 'Pasajes', 'Rulito']) {
+  for (const name of ['Trámites', 'JC Barber', 'SITRAM', 'Rulito']) {
     const projectButton = page.viewportSize()!.width <= 430
       ? page.getByRole('button', { name: new RegExp(name) })
       : page.getByRole('navigation', { name: 'Zonas del mapa' }).getByRole('button', { name: new RegExp(name) })
@@ -58,5 +58,5 @@ test('la vista tradicional conserva acceso a los proyectos', async ({ page }) =>
   const traditionalButton = page.getByRole('button', { name: 'Vista 2D' })
   if (await traditionalButton.isVisible()) await traditionalButton.click()
   await expect(page.getByText('Una ruta clara por')).toBeVisible()
-  await expect(page.getByText('Sistema de Pasajes Municipal')).toBeVisible()
+  await expect(page.getByText('SITRAM — Sistema Interno de Transporte Municipal')).toBeVisible()
 })

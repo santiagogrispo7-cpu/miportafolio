@@ -10,6 +10,10 @@ export type Project = {
   stack: string[]
   github: string
   demo?: string
+     logo?: string
+     hideBuilding?: boolean
+     logoShape?: 'round' | 'wide'
+     highlights?: string[]
   position: [number, number, number]
   accent: string
   building: BuildingType
@@ -29,12 +33,15 @@ export const projects: Project[] = [
     description: 'Proyecto indicado por el usuario para representar servicios y trámites de Baradero.',
     stack: [],
     github: 'https://github.com/Desarrrollobaradero/guia-tramites-Baradero',
+    logo: '/logos/baradero-tramites.svg',
     position: [-4.3, 0.2, -1.8],
     accent: '#7eb8ff',
     building: 'municipal',
+    hideBuilding: true,
+    logoShape: 'wide',
     status: 'no-verificable',
-    statusLabel: 'Repositorio no verificable ahora',
-    evidence: 'El enlace suministrado devuelve 404 en la API pública de GitHub. No se agregan tecnologías, imágenes ni demo inventadas.',
+    statusLabel: 'Proyecto local · repositorio no público',
+    evidence: 'Proyecto verificado en local (Desktop\\ambiente\\guia-tramites-Baradero): portal municipal CON SUBI. El logo es el isologo oficial de Baradero. El repositorio público indicado devuelve 404.',
     previewMode: 'unavailable',
   },
   {
@@ -46,6 +53,7 @@ export const projects: Project[] = [
     stack: ['HTML', 'CSS', 'JavaScript', 'Supabase'],
     github: 'https://github.com/santiagogrispo7-cpu/jcbarber',
     demo: 'https://jcbarber.vercel.app',
+    logo: 'https://raw.githubusercontent.com/santiagogrispo7-cpu/jcbarber/develop/logo.jpg',
     position: [4.15, 0.2, -1.5],
     accent: '#e9bf82',
     building: 'barberia',
@@ -57,18 +65,28 @@ export const projects: Project[] = [
   },
   {
     id: 'pasajes',
-    name: 'Sistema de Pasajes Municipal',
-    shortName: 'Pasajes',
-    category: 'Transporte municipal',
-    description: 'Proyecto indicado por el usuario para representar un sistema municipal de pasajes y servicios de transporte.',
-    stack: [],
+    name: 'SITRAM — Sistema Interno de Transporte Municipal',
+    shortName: 'SITRAM',
+    category: 'Sistema interno · transporte municipal',
+    description: 'Sistema Interno de Transporte Municipal (SITRAM) de la Municipalidad de Baradero: boletería digital interna para el transporte interurbano entre Baradero, Alsina y Portela, con control de cupos, flota, tarifas, QR y reportes.',
+    stack: ['Python', 'FastAPI', 'MySQL', 'SQLAlchemy', 'FPDF', 'HTML5', 'CSS3', 'JavaScript'],
+    highlights: [
+      'Reemplaza las planillas de papel por una herramienta web interna para el operador municipal; no es una plataforma de autogestión ni venta pública al pasajero.',
+      'Cubre el ciclo completo: flota (Trafic), viajes y localidades, tarifas por tipo de pasajero, venta con asignación de asiento, pagos, validación por QR, PDF (A4/térmico) y envío por correo.',
+      'Backend Python con FastAPI, MySQL y SQLAlchemy; contraseñas con bcrypt, tickets con FPDF y correos con smtplib. Frontend en HTML5, CSS3 y JavaScript vanilla con orquestador propio.',
+      'Perfiles con permisos diferenciados: ventas/operadores, logística, hacienda/tesorería, administración y control (escaneo QR).',
+      'Avances del informe: fundación e interfaces en junio 2026, integración de backend, base de datos y módulos en julio, y sistema 100% operativo con deploy en agosto 2026.',
+    ],
     github: 'https://github.com/Municipalidad-de-Baradero/Sistema-de-Pasajes-Municipal',
+    logo: '/logos/sitram.svg',
     position: [-4.05, 0.2, 2.9],
-    accent: '#a0d8c9',
+    accent: '#1d7fd6',
     building: 'transporte',
+    hideBuilding: true,
+    logoShape: 'round',
     status: 'no-verificable',
-    statusLabel: 'Repositorio no verificable ahora',
-    evidence: 'El enlace suministrado devuelve 404 en la API pública de GitHub. No se atribuye trabajo individual ni se simula una demostración.',
+    statusLabel: 'Informe SITRAM · repositorio no público',
+    evidence: 'Resumen basado en "Informe sitram.docx" (Municipalidad de Baradero). Equipo: Bianca Berayra, Santiago Grispo, Keila Kraus, Valentín Lucero, Facundo Orqueida y Agustina Piñón. El repositorio público indicado devuelve 404.',
     previewMode: 'unavailable',
   },
   {
@@ -78,13 +96,15 @@ export const projects: Project[] = [
     category: 'Emprendimiento · e-commerce',
     description: 'Proyecto indicado por el usuario para representar el local digital de Rulito Alfajores Artesanales.',
     stack: [],
-    github: 'https://github.com/santiagogrispo7-cpu/Rulito-alfajores-artesanales',
+    github: 'https://github.com/santiagogrispo7-cpu/rulito-alfajores',
+    logo: 'https://raw.githubusercontent.com/santiagogrispo7-cpu/rulito-alfajores/HEAD/images/Logo%20%282%29.png',
     position: [3.9, 0.2, 2.9],
-    accent: '#e4a77a',
+    accent: '#2f57c4',
     building: 'comercial',
+    hideBuilding: true,
     status: 'no-verificable',
-    statusLabel: 'Repositorio no verificable ahora',
-    evidence: 'El enlace suministrado devuelve 404 en la API pública de GitHub. La identidad visual queda pendiente de consultar el repositorio real.',
+    statusLabel: 'Repositorio público · página no disponible',
+    evidence: 'Se confirmó el repositorio público rulito-alfajores; la página rulito-alfajores.vercel.app devuelve 404 al revisar. El logo (círculo azul) se toma del repositorio.',
     previewMode: 'unavailable',
   },
 ]
