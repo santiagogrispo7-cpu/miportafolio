@@ -53,6 +53,30 @@ test('muestra la página publicada de JC Barber dentro de la vista previa', asyn
   if (page.viewportSize()!.width <= 430) await expect(page.getByRole('navigation', { name: 'Navegación principal móvil' })).toBeVisible()
 })
 
+test('Rulito figura publicada y SITRAM en funcionamiento, sin botones de GitHub en proyectos', async ({ page }) => {
+  await page.goto('/')
+  await selectProject(page, /Rulito/)
+  const panel = page.locator('.project-panel')
+  await expect(panel.getByText('Página publicada y en funcionamiento').first()).toBeVisible()
+  await expect(panel.getByRole('link', { name: /Visitar página web/ })).toHaveAttribute('href', 'https://www.rulito-alfajores-artesanales.com.ar/')
+  await expect(panel.getByRole('link', { name: /GitHub/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Explorar proyecto' }).click()
+  await expect(page.getByTitle('Página real de Rulito Alfajores Artesanales')).toBeVisible()
+  const preview = page.getByRole('dialog', { name: 'Vista previa de Rulito Alfajores Artesanales' })
+  await expect(preview.getByRole('link', { name: /Visitar página web/ })).toHaveAttribute('href', 'https://www.rulito-alfajores-artesanales.com.ar/')
+  await expect(preview.getByRole('link', { name: /GitHub/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Volver al mapa' }).last().click()
+
+  await selectProject(page, /SITRAM/)
+  await expect(page.locator('.project-panel').getByText('Sistema publicado y en funcionamiento').first()).toBeVisible()
+  await expect(page.locator('.project-panel').getByRole('link', { name: /GitHub/ })).toHaveCount(0)
+
+  if (page.viewportSize()!.width <= 430) {
+    await page.getByRole('navigation', { name: 'Navegación principal móvil' }).getByRole('button', { name: 'Sobre mí' }).click()
+    await expect(page.getByRole('link', { name: /Mi perfil de GitHub/ })).toHaveAttribute('href', 'https://github.com/santiagogrispo7-cpu')
+  }
+})
+
 test('la vista tradicional conserva acceso a los proyectos', async ({ page }) => {
   await page.goto('/')
   const traditionalButton = page.getByRole('button', { name: 'Vista 2D' })

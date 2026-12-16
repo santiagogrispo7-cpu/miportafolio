@@ -48,28 +48,216 @@ function Ground() {
   )
 }
 
-function Avatar() {
-  const group = useRef<THREE.Group>(null)
+type MutablePositionRef = { current: THREE.Vector3 }
+
+const WALK_SPEED = 2.75
+const STAND_DISTANCE = 1.55
+const WELCOME_CAMERA = [6, 4.6, 6] as const
+
+function getFocusPoint(selectedProjectId: string | null, activeZone: string): [number, number, number] | null {
+  const project = projects.find((item) => item.id === selectedProjectId)
+  if (project) return project.position
+  const zone = plannedZones.find((item) => item.id === activeZone)
+  if (zone) return zone.position
+  return null
+}
+
+function getStandPoint(point: [number, number, number] | null) {
+  if (!point) return { x: 0, z: 0, hasTarget: false }
+  const length = Math.hypot(point[0], point[2])
+  if (length < 0.001) return { x: 0, z: 0, hasTarget: false }
+  const standLength = Math.max(0, length - STAND_DISTANCE)
+  return { x: (point[0] / length) * standLength, z: (point[2] / length) * standLength, hasTarget: true }
+}
+
+function shortestAngleDelta(from: number, to: number) {
+  let diff = (to - from) % (Math.PI * 2)
+  if (diff > Math.PI) diff -= Math.PI * 2
+  if (diff < -Math.PI) diff += Math.PI * 2
+  return diff
+}
+
+function Avatar({ positionRef }: { positionRef: MutablePositionRef }) {
+  const root = useRef<THREE.Group>(null)
+  const body = useRef<THREE.Group>(null)
+  const legLeft = useRef<THREE.Group>(null)
+  const legRight = useRef<THREE.Group>(null)
+  const armLeft = useRef<THREE.Group>(null)
+  const armRight = useRef<THREE.Group>(null)
+  const ring = useRef<THREE.Mesh>(null)
+  const selectedProjectId = usePortfolioStore((state) => state.selectedProjectId)
+  const activeZone = usePortfolioStore((state) => state.activeZone)
   const reducedMotion = usePortfolioStore((state) => state.reducedMotion)
+  const position = useRef(new THREE.Vector3())
+  const heading = useRef(0)
+  const stride = useRef(0)
+
+  useFrame((state, delta) => {
+    if (!root.current) return
+    const dt = Math.min(delta, 0.05)
+    const point = getFocusPoint(selectedProjectId, activeZone)
+    const stand = getStandPoint(point)
+    const current = position.current
+    const dx = stand.x - current.x
+    const dz = stand.z - current.z
+    const distance = Math.hypot(dx, dz)
+    let walking = false
+
+    if (distance > 0.01) {
+      if (reducedMotion) {
+        current.x = stand.x
+        current.z = stand.z
+      } else {
+        const step = Math.min(WALK_SPEED * dt, distance)
+        current.x += (dx / distance) * step
+        current.z += (dz / distance) * step
+        heading.current += shortestAngleDelta(heading.current, Math.atan2(dx, dz)) * Math.min(1, dt * 9)
+        stride.current += dt * 10
+        walking = true
+      }
+    } else if (!reducedMotion) {
+      const lookAt = point ?? [4, 0, 4]
+      const lookX = lookAt[0] - current.x
+      const lookZ = lookAt[2] - current.z
+      if (Math.hypot(lookX, lookZ) > 0.05) {
+        heading.current += shortestAngleDelta(heading.current, Math.atan2(lookX, lookZ)) * Math.min(1, dt * 5)
+      }
+    }
+
+    const radius = Math.hypot(current.x, current.z)
+    const groundBlend = THREE.MathUtils.clamp((radius - 1.05) / 0.45, 0, 1)
+    const groundY = THREE.MathUtils.lerp(0.08, -0.08, groundBlend)
+    root.current.position.set(current.x, groundY - 0.055, current.z)
+    root.current.rotation.y = heading.current
+    positionRef.current.set(current.x, 0, current.z)
+
+    const ease = 1 - Math.exp(-dt * 11)
+    const swing = walking ? Math.sin(stride.current) * 0.72 : 0
+    if (legLeft.current) legLeft.current.rotation.x += (swing - legLeft.current.rotation.x) * ease
+    if (legRight.current) legRight.current.rotation.x += (-swing - legRight.current.rotation.x) * ease
+    if (armLeft.current) armLeft.current.rotation.x += (-swing * 0.65 - armLeft.current.rotation.x) * ease
+    if (armRight.current) armRight.current.rotation.x += (swing * 0.65 - armRight.current.rotation.x) * ease
+    if (body.current) {
+      const bob = reducedMotion ? 0 : walking ? Math.abs(Math.cos(stride.current)) * 0.05 : Math.sin(state.clock.elapsedTime * 1.9) * 0.022
+      body.current.position.y += (0.44 + bob - body.current.position.y) * ease
+      body.current.rotation.x += ((walking ? 0.11 : 0) - body.current.rotation.x) * ease
+    }
+    if (ring.current) {
+      const pulse = reducedMotion ? 1 : 1 + Math.sin(state.clock.elapsedTime * 2.4) * 0.06
+      ring.current.scale.setScalar(pulse)
+    }
+  })
+
+  return (
+    <group ref={root}>
+      <mesh ref={ring} position={[0, 0.02, 0]} rotation-x={-Math.PI / 2}>
+        <torusGeometry args={[0.44, 0.022, 8, 40]} />
+        <meshBasicMaterial color="#d7ff5f" transparent opacity={0.55} />
+      </mesh>
+      <group ref={body} position={[0, 0.44, 0]}>
+        <mesh castShadow position={[0, 0.34, 0]}>
+          <capsuleGeometry args={[0.19, 0.28, 6, 14]} />
+          <meshStandardMaterial color="#d7ff5f" emissive="#516421" emissiveIntensity={0.45} roughness={0.38} />
+        </mesh>
+        <mesh castShadow position={[0, 0.84, 0]}>
+          <icosahedronGeometry args={[0.2, 1]} />
+          <meshStandardMaterial color="#efffe1" emissive="#7a9550" emissiveIntensity={0.25} roughness={0.35} />
+        </mesh>
+        <mesh position={[-0.062, 0.875, 0.176]}><sphereGeometry args={[0.03, 10, 10]} /><meshBasicMaterial color="#0b1815" /></mesh>
+        <mesh position={[0.062, 0.875, 0.176]}><sphereGeometry args={[0.03, 10, 10]} /><meshBasicMaterial color="#0b1815" /></mesh>
+        <group ref={armLeft} position={[-0.245, 0.54, 0]} rotation-z={-0.16}>
+          <mesh castShadow position={[0, -0.13, 0]}>
+            <capsuleGeometry args={[0.048, 0.19, 4, 10]} />
+            <meshStandardMaterial color="#b7e04a" emissive="#42561c" emissiveIntensity={0.35} roughness={0.45} />
+          </mesh>
+        </group>
+        <group ref={armRight} position={[0.245, 0.54, 0]} rotation-z={0.16}>
+          <mesh castShadow position={[0, -0.13, 0]}>
+            <capsuleGeometry args={[0.048, 0.19, 4, 10]} />
+            <meshStandardMaterial color="#b7e04a" emissive="#42561c" emissiveIntensity={0.35} roughness={0.45} />
+          </mesh>
+        </group>
+      </group>
+      <group ref={legLeft} position={[-0.095, 0.44, 0]}>
+        <mesh castShadow position={[0, -0.17, 0]}>
+          <capsuleGeometry args={[0.056, 0.27, 4, 10]} />
+          <meshStandardMaterial color="#b7e04a" emissive="#42561c" emissiveIntensity={0.32} roughness={0.45} />
+        </mesh>
+        <mesh castShadow position={[0, -0.35, 0.035]}>
+          <boxGeometry args={[0.115, 0.07, 0.18]} />
+          <meshStandardMaterial color="#172528" roughness={0.5} />
+        </mesh>
+      </group>
+      <group ref={legRight} position={[0.095, 0.44, 0]}>
+        <mesh castShadow position={[0, -0.17, 0]}>
+          <capsuleGeometry args={[0.056, 0.27, 4, 10]} />
+          <meshStandardMaterial color="#b7e04a" emissive="#42561c" emissiveIntensity={0.32} roughness={0.45} />
+        </mesh>
+        <mesh castShadow position={[0, -0.35, 0.035]}>
+          <boxGeometry args={[0.115, 0.07, 0.18]} />
+          <meshStandardMaterial color="#172528" roughness={0.5} />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
+function createBarberPoleTexture() {
+  const size = 256
+  const period = 64
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const context = canvas.getContext('2d')
+  if (!context) return null
+  const image = context.createImageData(size, size)
+  const palette = [
+    [198, 40, 40],
+    [246, 241, 231],
+    [29, 78, 216],
+  ]
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const band = ((x + y) % period + period) % period
+      const color = band < 22 ? palette[0] : band < 44 ? palette[1] : palette[2]
+      const index = (y * size + x) * 4
+      image.data[index] = color[0]
+      image.data[index + 1] = color[1]
+      image.data[index + 2] = color[2]
+      image.data[index + 3] = 255
+    }
+  }
+  context.putImageData(image, 0, 0)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+function BarberPole({ accent }: { accent: string }) {
+  const rotor = useRef<THREE.Group>(null)
+  const reducedMotion = usePortfolioStore((state) => state.reducedMotion)
+  const texture = useMemo(() => createBarberPoleTexture(), [])
   useFrame((state) => {
-    if (!group.current || reducedMotion) return
-    group.current.position.y = 0.28 + Math.sin(state.clock.elapsedTime * 1.8) * 0.035
-    group.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.4) * 0.1
+    if (!rotor.current || reducedMotion) return
+    rotor.current.rotation.y = state.clock.elapsedTime * 1.7
   })
   return (
-    <group ref={group} position={[0, 0.28, 0]}>
-      <mesh castShadow position={[0, 0.58, 0]}>
-        <capsuleGeometry args={[0.2, 0.4, 7, 12]} />
-        <meshStandardMaterial color="#d7ff5f" emissive="#516421" emissiveIntensity={0.45} roughness={0.38} />
-      </mesh>
-      <mesh castShadow position={[0, 1.02, 0]}>
-        <icosahedronGeometry args={[0.2, 1]} />
-        <meshStandardMaterial color="#efffe1" emissive="#7a9550" emissiveIntensity={0.25} roughness={0.35} />
-      </mesh>
-      <mesh position={[0, 0.23, 0]} rotation-x={Math.PI / 2}>
-        <torusGeometry args={[0.34, 0.023, 8, 28]} />
-        <meshBasicMaterial color="#d7ff5f" transparent opacity={0.65} />
-      </mesh>
+    <group>
+      <mesh position={[0, 0.44, 0]}><sphereGeometry args={[0.105, 20, 14]} /><meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.35} metalness={0.65} roughness={0.28} /></mesh>
+      <mesh position={[0, 0.37, 0]}><cylinderGeometry args={[0.185, 0.185, 0.06, 24]} /><meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.25} metalness={0.6} roughness={0.3} /></mesh>
+      <group ref={rotor}>
+        <mesh castShadow>
+          <cylinderGeometry args={[0.16, 0.16, 0.7, 24]} />
+          {texture
+            ? <meshStandardMaterial map={texture} emissiveMap={texture} emissive="#ffffff" emissiveIntensity={0.28} roughness={0.32} metalness={0.12} />
+            : <meshStandardMaterial color={accent} roughness={0.4} />}
+        </mesh>
+      </group>
+      <mesh position={[0, -0.37, 0]}><cylinderGeometry args={[0.185, 0.185, 0.06, 24]} /><meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.25} metalness={0.6} roughness={0.3} /></mesh>
+      <mesh position={[0, -0.44, 0]}><sphereGeometry args={[0.105, 20, 14]} /><meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.35} metalness={0.65} roughness={0.28} /></mesh>
     </group>
   )
 }
@@ -79,7 +267,7 @@ function BuildingBody({ type, accent }: { type: BuildingType; accent: string }) 
     return <>
       <mesh position={[0, 0.9, 0]} castShadow><boxGeometry args={[1.35, 1.7, 1.05]} /><meshStandardMaterial color="#263a3b" roughness={0.42} metalness={0.2} /></mesh>
       <mesh position={[0, 1.88, 0]} castShadow><cylinderGeometry args={[0.78, 0.78, 0.18, 32]} /><meshStandardMaterial color="#172528" roughness={0.4} /></mesh>
-      <mesh position={[0.54, 1.1, 0.54]} rotation-y={Math.PI / 4}><cylinderGeometry args={[0.17, 0.17, 0.76, 16]} /><meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.23} /></mesh>
+      <group position={[0.54, 1.1, 0.54]}><BarberPole accent={accent} /></group>
     </>
   }
   if (type === 'transporte') {
@@ -242,7 +430,7 @@ function ZoneLandmark({ position, color }: { position: [number, number, number];
   return <group ref={ref} position={position}><mesh position={[0, 0.3, 0]}><coneGeometry args={[0.62, 0.58, 5]} /><meshStandardMaterial color="#183531" emissive={color} emissiveIntensity={0.22} roughness={0.85} /></mesh><mesh position={[0, 0.76, 0]}><torusGeometry args={[0.38, 0.032, 8, 24]} /><meshBasicMaterial color={color} transparent opacity={0.7} /></mesh></group>
 }
 
-function CameraRig() {
+function CameraRig({ avatarPosition }: { avatarPosition: MutablePositionRef }) {
   const { camera } = useThree()
   const controls = useThree((state) => state.controls) as unknown as OrbitControlsLike | undefined
   const selectedProjectId = usePortfolioStore((state) => state.selectedProjectId)
@@ -251,13 +439,23 @@ function CameraRig() {
   const destination = useMemo(() => new THREE.Vector3(), [])
   const target = useMemo(() => new THREE.Vector3(), [])
   useFrame(() => {
-    const project = projects.find((item) => item.id === selectedProjectId)
-    const zone = plannedZones.find((item) => item.id === activeZone)
-    const focus = project?.position ?? zone?.position ?? [0, 0, 0]
-    const distance = project ? 4.3 : 8.2
-    destination.set(focus[0] + distance * 0.72, focus[1] + 4.35, focus[2] + distance * 0.72)
-    target.set(focus[0], focus[1] + (project ? 0.75 : 0), focus[2])
-    const smoothing = reducedMotion ? 1 : 0.065
+    const focus = getFocusPoint(selectedProjectId, activeZone)
+    const avatar = avatarPosition.current
+    if (focus) {
+      const focusLength = Math.hypot(focus[0], focus[2]) || 1
+      const radialX = focus[0] / focusLength
+      const radialZ = focus[2] / focusLength
+      const sideX = -radialZ
+      const sideZ = radialX
+      const midX = (avatar.x + focus[0]) / 2
+      const midZ = (avatar.z + focus[2]) / 2
+      target.set(midX, 1.05, midZ)
+      destination.set(midX + sideX * 5.1, 4.35, midZ + sideZ * 5.1)
+    } else {
+      target.set(0, 0.65, 0)
+      destination.set(WELCOME_CAMERA[0], WELCOME_CAMERA[1], WELCOME_CAMERA[2])
+    }
+    const smoothing = reducedMotion ? 1 : 0.085
     camera.position.lerp(destination, smoothing)
     if (controls) { controls.target.lerp(target, smoothing); controls.update() }
   })
@@ -267,17 +465,19 @@ function CameraRig() {
 function Scene({ onProjectSelect }: { onProjectSelect: (project: Project) => void }) {
   const setActiveZone = usePortfolioStore((state) => state.setActiveZone)
   const previewOpen = usePortfolioStore((state) => state.previewOpen)
+  const avatarPosition = useRef(new THREE.Vector3())
   return <>
     <color attach="background" args={['#07100f']} /><fog attach="fog" args={['#07100f', 12, 28]} />
     <ambientLight intensity={1.25} color="#c6e9d8" />
     <directionalLight position={[4, 7, 3]} intensity={2.4} color="#fff1d3" castShadow shadow-mapSize={[768, 768]} />
     <pointLight position={[-4, 2, -2]} intensity={6} distance={10} color="#7eb8ff" /><pointLight position={[4, 2, -1]} intensity={6} distance={10} color="#e9bf82" />
-    <Ground /><Avatar />
+    <Ground />
+    <Avatar positionRef={avatarPosition} />
     {projects.map((project) => <ProjectBuilding key={project.id} project={project} onSelect={onProjectSelect} />)}
     {plannedZones.map((zone) => <group key={zone.id} onClick={() => setActiveZone(zone.id)}><ZoneLandmark position={zone.position} color={zone.color} /></group>)}
     <Sparkles count={52} scale={[16, 4, 16]} size={1.25} speed={0.16} color="#d7ff5f" />
     <OrbitControls makeDefault enabled={!previewOpen} enableDamping dampingFactor={0.09} minDistance={4.2} maxDistance={13} maxPolarAngle={Math.PI / 2.12} regress />
-    <CameraRig />
+    <CameraRig avatarPosition={avatarPosition} />
   </>
 }
 

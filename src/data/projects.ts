@@ -22,6 +22,7 @@ export type Project = {
   evidence: string
   previewMode: 'iframe' | 'unavailable'
   previewImage?: string
+  previewNote?: string
 }
 
 export const projects: Project[] = [
@@ -40,9 +41,10 @@ export const projects: Project[] = [
     hideBuilding: true,
     logoShape: 'wide',
     status: 'no-verificable',
-    statusLabel: 'Proyecto local · repositorio no público',
-    evidence: 'Proyecto verificado en local (Desktop\\ambiente\\guia-tramites-Baradero): portal municipal CON SUBI. El logo es el isologo oficial de Baradero. El repositorio público indicado devuelve 404.',
+    statusLabel: 'Proyecto local · todavía no publicado',
+    evidence: 'Proyecto verificado en local (Desktop\\ambiente\\guia-tramites-Baradero): portal municipal CON SUBI. El logo es el isologo oficial de Baradero.',
     previewMode: 'unavailable',
+    previewNote: 'El portal de trámites corre en un entorno local y todavía no tiene una página pública para mostrar en la vista previa.',
   },
   {
     id: 'jcbarber',
@@ -58,7 +60,7 @@ export const projects: Project[] = [
     accent: '#e9bf82',
     building: 'barberia',
     status: 'confirmado',
-    statusLabel: 'Repositorio y página publicados',
+    statusLabel: 'Página publicada y en funcionamiento',
     evidence: 'README y página pública consultados. La interfaz real declara HTML, CSS y JavaScript, fotografías y logo proporcionados, con flujo de WhatsApp.',
     previewMode: 'iframe',
     previewImage: 'https://raw.githubusercontent.com/santiagogrispo7-cpu/jcbarber/develop/fotobarber.jpeg',
@@ -84,28 +86,30 @@ export const projects: Project[] = [
     building: 'transporte',
     hideBuilding: true,
     logoShape: 'round',
-    status: 'no-verificable',
-    statusLabel: 'Informe SITRAM · repositorio no público',
-    evidence: 'Resumen basado en "Informe sitram.docx" (Municipalidad de Baradero). Equipo: Bianca Berayra, Santiago Grispo, Keila Kraus, Valentín Lucero, Facundo Orqueida y Agustina Piñón. El repositorio público indicado devuelve 404.',
+    status: 'confirmado',
+    statusLabel: 'Sistema publicado y en funcionamiento',
+    evidence: 'Sistema publicado y en funcionamiento en la Municipalidad de Baradero. Desarrollado en equipo (Bianca Berayra, Santiago Grispo, Keila Kraus, Valentín Lucero, Facundo Orqueida y Agustina Piñón) a partir de "Informe sitram.docx"; su código no está alojado en el GitHub personal de Santiago.',
     previewMode: 'unavailable',
+    previewNote: 'SITRAM está publicado y en funcionamiento como sistema interno de la Municipalidad de Baradero; su acceso está restringido al personal municipal.',
   },
   {
     id: 'rulito',
     name: 'Rulito Alfajores Artesanales',
     shortName: 'Rulito',
-    category: 'Emprendimiento · e-commerce',
-    description: 'Proyecto indicado por el usuario para representar el local digital de Rulito Alfajores Artesanales.',
-    stack: [],
+    category: 'Emprendimiento · e-commerce · publicado',
+    description: 'Tienda online de Rulito Alfajores Artesanales: catálogo de productos, cuentas de usuario, carrito de compras y pedidos por WhatsApp.',
+    stack: ['HTML', 'Tailwind CSS', 'JavaScript'],
     github: 'https://github.com/santiagogrispo7-cpu/rulito-alfajores',
+    demo: 'https://www.rulito-alfajores-artesanales.com.ar/',
     logo: 'https://raw.githubusercontent.com/santiagogrispo7-cpu/rulito-alfajores/HEAD/images/Logo%20%282%29.png',
     position: [3.9, 0.2, 2.9],
     accent: '#2f57c4',
     building: 'comercial',
     hideBuilding: true,
-    status: 'no-verificable',
-    statusLabel: 'Repositorio público · página no disponible',
-    evidence: 'Se confirmó el repositorio público rulito-alfajores; la página rulito-alfajores.vercel.app devuelve 404 al revisar. El logo (círculo azul) se toma del repositorio.',
-    previewMode: 'unavailable',
+    status: 'confirmado',
+    statusLabel: 'Página publicada y en funcionamiento',
+    evidence: 'Sitio oficial publicado en https://www.rulito-alfajores-artesanales.com.ar/ y verificado con respuesta correcta. El logo (círculo azul) se toma del repositorio.',
+    previewMode: 'iframe',
   },
 ]
 
