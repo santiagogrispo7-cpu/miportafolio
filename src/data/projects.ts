@@ -116,9 +116,20 @@ export const projects: Project[] = [
 ]
 
 export const plannedZones = [
-  { id: 'about', label: 'Sobre mí', position: [-0.2, 0, 5.7] as [number, number, number], color: '#d7ff5f' },
+  { id: 'about', label: 'Sobre mí', position: [-2.05, 0, 5.35] as [number, number, number], color: '#d7ff5f' },
   { id: 'services', label: 'Servicios', position: [0, 0, -5.4] as [number, number, number], color: '#c695ff' },
-  { id: 'contact', label: 'Contacto', position: [0, 0, 5.4] as [number, number, number], color: '#68ead0' },
+  { id: 'contact', label: 'Contacto', position: [2.05, 0, 5.35] as [number, number, number], color: '#68ead0' },
 ]
 
 export const githubProfile = 'https://github.com/santiagogrispo7-cpu'
+
+const whatsappMessage = '¡Hola Santiago! Vi tu portfolio y me gustaría contratarte para un proyecto.'
+
+export const contact = {
+  instagramHandle: 'santi_grispo',
+  instagramUrl: 'https://www.instagram.com/santi_grispo/',
+  whatsappNumber: '3329676310',
+  whatsappDisplay: '+54 9 3329676310',
+  whatsappMessage,
+  whatsappUrl: `https://wa.me/5493329676310?text=${encodeURIComponent(whatsappMessage)}`,
+}

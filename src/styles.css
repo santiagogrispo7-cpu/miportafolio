@@ -48,3 +48,13 @@ h1, h2, p { margin: 0; } em { color: var(--lime); font-style: normal; }
 .report-highlights li { position: relative; padding-left: 14px; }
 .report-highlights li::before { content: '▸'; position: absolute; left: 0; color: var(--lime); }
 .preview-copy .report-highlights { max-width: 580px; margin-top: 18px; font-size: 13px; }
+.contact-channels { display: flex; flex-wrap: wrap; gap: 9px; }
+.contact-channels .primary-link, .contact-channels .secondary-link { flex: 1 1 170px; }
+.info-sheet > p.contact-phone { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 15px 0 0; color: #78938b; font: 10px 'JetBrains Mono', monospace; letter-spacing: .06em; text-transform: uppercase; }
+.contact-phone a { padding-bottom: 2px; border-bottom: 1px solid rgba(215,255,95,.35); color: var(--lime); letter-spacing: .02em; }
+.route-contact-actions { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 22px; }
+.route-contact-actions a { margin-top: 0; }
+@media (min-width: 640px) {
+  .info-sheet { top: 17vh; right: 32px; bottom: auto; left: auto; width: min(385px, calc(100vw - 64px)); max-height: 70svh; }
+  .info-sheet h2 { font-size: 2.55rem; }
+}

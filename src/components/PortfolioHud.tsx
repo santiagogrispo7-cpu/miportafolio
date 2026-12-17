@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
-import { Compass, ExternalLink, Github, Grid2X2, Info, LayoutGrid, Maximize2, Menu, MousePointer2, Sparkles, UserRound, X } from 'lucide-react'
-import { githubProfile, plannedZones, projects, type Project } from '../data/projects'
+import { Compass, ExternalLink, Github, Grid2X2, Info, Instagram, LayoutGrid, Maximize2, Menu, MessageCircle, MousePointer2, Sparkles, UserRound, X } from 'lucide-react'
+import { contact, githubProfile, plannedZones, projects, type Project } from '../data/projects'
 import { usePortfolioStore, type MobileTab } from '../store/portfolio'
 
 type PortfolioHudProps = {
@@ -22,13 +22,22 @@ export default function PortfolioHud({ selectedProject, onSelectProject, onOpenP
   const setMobileTab = usePortfolioStore((state) => state.setMobileTab)
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') { setSelectedProject(null); setMobileTab('explorar') } }
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') { setSelectedProject(null); setMobileTab('explorar'); setActiveZone('welcome') } }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [setMobileTab, setSelectedProject])
+  }, [setActiveZone, setMobileTab, setSelectedProject])
 
   const goTo = (zone: string) => { setActiveZone(zone); setSelectedProject(null); setMobileTab(zone === 'welcome' ? 'inicio' : 'explorar') }
-  const selectFromMenu = (project: Project) => { onSelectProject(project); setMobileTab('explorar') }
+  const selectFromMenu = (project: Project) => { onSelectProject(project); setActiveZone('welcome'); setMobileTab('explorar') }
+  const closeInfoSheet = () => { setMobileTab('explorar'); setActiveZone('welcome') }
+  const handleMobileTab = (tab: MobileTab) => {
+    setMobileTab(tab)
+    setSelectedProject(null)
+    if (tab === 'sobre-mi') setActiveZone('about')
+    else if (tab === 'contacto') setActiveZone('contact')
+    else setActiveZone('welcome')
+  }
+  const infoSheet: 'about' | 'contact' | null = activeZone === 'about' || activeZone === 'contact' ? activeZone : null
 
   return <div className="hud" aria-live="polite">
     <header className="topbar">
@@ -50,10 +59,9 @@ export default function PortfolioHud({ selectedProject, onSelectProject, onOpenP
 
     {selectedProject && <ProjectPanel project={selectedProject} onClose={() => setSelectedProject(null)} onOpenPreview={onOpenPreview} />}
     {mobileTab === 'proyectos' && <ProjectDirectory onSelect={selectFromMenu} onClose={() => setMobileTab('explorar')} />}
-    {mobileTab === 'sobre-mi' && <InfoSheet type="about" onClose={() => setMobileTab('explorar')} />}
-    {mobileTab === 'contacto' && <InfoSheet type="contact" onClose={() => setMobileTab('explorar')} />}
+    {infoSheet && <InfoSheet type={infoSheet} onClose={closeInfoSheet} />}
     {!webglAvailable && <FallbackNotice onRetryWorld={onRetryWorld} />}
-    <MobileNav active={mobileTab} onChange={(tab) => { setMobileTab(tab); if (tab !== 'proyectos' && tab !== 'sobre-mi' && tab !== 'contacto') setSelectedProject(null) }} />
+    <MobileNav active={mobileTab} onChange={handleMobileTab} />
     <footer className="footer-bar"><span><span className="footer-key">01</span> Construido con curiosidad</span><a href={githubProfile} target="_blank" rel="noreferrer"><Github size={14} /> Perfil de GitHub</a><span className="footer-coords">BUENOS AIRES / ARGENTINA</span></footer>
   </div>
 }
@@ -68,7 +76,23 @@ function ProjectDirectory({ onSelect, onClose }: { onSelect: (project: Project) 
 
 function InfoSheet({ type, onClose }: { type: 'about' | 'contact'; onClose: () => void }) {
   const about = type === 'about'
-  return <section className="info-sheet" aria-label={about ? 'Sobre Santiago' : 'Contacto'}><button className="close-button" onClick={onClose} aria-label="Cerrar"><X size={20} /></button><p className="kicker">{about ? 'Sobre mí' : 'Contacto'}</p><h2>{about ? <>Ideas claras.<br /><em>Productos útiles.</em></> : <>¿Tenés una idea<br /><em>para construir?</em></>}</h2><p>{about ? 'Soy Santiago Grispo, desarrollador de software y soluciones digitales. Este mapa reúne proyectos que pude verificar públicamente y otros que quedan señalados con honestidad hasta contar con más evidencia.' : 'Contame qué querés resolver. Podemos pensar una primera versión, ordenar el problema y convertirlo en una experiencia digital concreta.'}</p>{about ? <><div className="service-pills"><span>Interfaces web</span><span>Experiencias digitales</span><span>Automatización</span></div><a className="secondary-link" style={{ marginTop: 16 }} href={githubProfile} target="_blank" rel="noreferrer"><Github size={15} /> Mi perfil de GitHub</a></> : <a className="primary-link" href={githubProfile} target="_blank" rel="noreferrer"><Github size={15} /> Escribime por GitHub</a>}</section>
+  return <section className="info-sheet" aria-label={about ? 'Sobre Santiago' : 'Contacto'}>
+    <button className="close-button" onClick={onClose} aria-label="Cerrar"><X size={20} /></button>
+    <p className="kicker">{about ? 'Sobre mí' : 'Contacto'}</p>
+    <h2>{about ? <>Ideas claras.<br /><em>Productos útiles.</em></> : <>¿Tenés una idea<br /><em>para construir?</em></>}</h2>
+    {about ? <>
+      <p>Soy Santiago Grispo, tengo 18 años y soy Técnico en Programación. Desarrollo software y soluciones digitales: interfaces web, experiencias interactivas y automatizaciones. Trabajo desde Baradero, Buenos Aires, y me enfoco en convertir ideas en productos claros, útiles y bien hechos.</p>
+      <div className="service-pills"><span>Interfaces web</span><span>Experiencias digitales</span><span>Automatización</span></div>
+      <a className="secondary-link" style={{ marginTop: 16 }} href={githubProfile} target="_blank" rel="noreferrer"><Github size={15} /> Mi perfil de GitHub</a>
+    </> : <>
+      <p>Contame qué querés resolver. Escribime directo por WhatsApp y arrancamos con una primera versión concreta.</p>
+      <div className="contact-channels">
+        <a className="primary-link" href={contact.whatsappUrl} target="_blank" rel="noreferrer"><MessageCircle size={15} /> Escribime por WhatsApp</a>
+        <a className="secondary-link" href={contact.instagramUrl} target="_blank" rel="noreferrer"><Instagram size={15} /> @{contact.instagramHandle}</a>
+      </div>
+      <p className="contact-phone">WhatsApp <a href={contact.whatsappUrl} target="_blank" rel="noreferrer">{contact.whatsappDisplay}</a></p>
+    </>}
+  </section>
 }
 
 function MobileNav({ active, onChange }: { active: MobileTab; onChange: (tab: MobileTab) => void }) {

@@ -464,8 +464,15 @@ function CameraRig({ avatarPosition }: { avatarPosition: MutablePositionRef }) {
 
 function Scene({ onProjectSelect }: { onProjectSelect: (project: Project) => void }) {
   const setActiveZone = usePortfolioStore((state) => state.setActiveZone)
+  const setSelectedProject = usePortfolioStore((state) => state.setSelectedProject)
+  const setMobileTab = usePortfolioStore((state) => state.setMobileTab)
   const previewOpen = usePortfolioStore((state) => state.previewOpen)
   const avatarPosition = useRef(new THREE.Vector3())
+  const goToZone = (zoneId: string) => {
+    setActiveZone(zoneId)
+    setSelectedProject(null)
+    setMobileTab(zoneId === 'about' ? 'sobre-mi' : zoneId === 'contact' ? 'contacto' : 'explorar')
+  }
   return <>
     <color attach="background" args={['#07100f']} /><fog attach="fog" args={['#07100f', 12, 28]} />
     <ambientLight intensity={1.25} color="#c6e9d8" />
@@ -474,7 +481,7 @@ function Scene({ onProjectSelect }: { onProjectSelect: (project: Project) => voi
     <Ground />
     <Avatar positionRef={avatarPosition} />
     {projects.map((project) => <ProjectBuilding key={project.id} project={project} onSelect={onProjectSelect} />)}
-    {plannedZones.map((zone) => <group key={zone.id} onClick={() => setActiveZone(zone.id)}><ZoneLandmark position={zone.position} color={zone.color} /></group>)}
+    {plannedZones.map((zone) => <group key={zone.id} onClick={() => goToZone(zone.id)}><ZoneLandmark position={zone.position} color={zone.color} /></group>)}
     <Sparkles count={52} scale={[16, 4, 16]} size={1.25} speed={0.16} color="#d7ff5f" />
     <OrbitControls makeDefault enabled={!previewOpen} enableDamping dampingFactor={0.09} minDistance={4.2} maxDistance={13} maxPolarAngle={Math.PI / 2.12} regress />
     <CameraRig avatarPosition={avatarPosition} />

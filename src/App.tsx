@@ -16,6 +16,8 @@ export default function App() {
   const setViewMode = usePortfolioStore((state) => state.setViewMode)
   const previewOpen = usePortfolioStore((state) => state.previewOpen)
   const setPreviewOpen = usePortfolioStore((state) => state.setPreviewOpen)
+  const setActiveZone = usePortfolioStore((state) => state.setActiveZone)
+  const setMobileTab = usePortfolioStore((state) => state.setMobileTab)
   const verifiedProjects = getVerifiedProjects(projects)
   const selectedProject = verifiedProjects.find((project) => project.id === selectedProjectId) ?? null
 
@@ -27,6 +29,8 @@ export default function App() {
 
   const selectProject = (project: Project) => {
     setSelectedProject(project.id)
+    setActiveZone('welcome')
+    setMobileTab('explorar')
     setViewMode('world')
   }
 

@@ -77,10 +77,41 @@ test('Rulito figura publicada y SITRAM en funcionamiento, sin botones de GitHub 
   }
 })
 
+test('separa Sobre mí y Contacto con WhatsApp e Instagram directos', async ({ page }) => {
+  await page.goto('/')
+  const mobile = page.viewportSize()!.width <= 430
+  if (mobile) await page.getByRole('navigation', { name: 'Navegación principal móvil' }).getByRole('button', { name: 'Sobre mí' }).click()
+  else await page.getByRole('navigation', { name: 'Zonas del mapa' }).getByRole('button', { name: /Sobre mí/ }).click()
+
+  const about = page.getByRole('region', { name: 'Sobre Santiago' })
+  await expect(about).toBeVisible()
+  await expect(about.getByText(/18 años/)).toBeVisible()
+  await expect(about.getByText(/Técnico en Programación/)).toBeVisible()
+  await expect(about.getByRole('link', { name: /Mi perfil de GitHub/ })).toHaveAttribute('href', 'https://github.com/santiagogrispo7-cpu')
+
+  if (mobile) await page.getByRole('navigation', { name: 'Navegación principal móvil' }).getByRole('button', { name: 'Contacto' }).click()
+  else await page.getByRole('navigation', { name: 'Zonas del mapa' }).getByRole('button', { name: /Contacto/ }).click()
+
+  const contactSheet = page.getByRole('region', { name: 'Contacto' })
+  await expect(contactSheet).toBeVisible()
+  await expect(about).toHaveCount(0)
+  const whatsapp = contactSheet.getByRole('link', { name: /Escribime por WhatsApp/ })
+  await expect(whatsapp).toHaveAttribute('href', /^https:\/\/wa\.me\/5493329676310\?text=/)
+  expect(decodeURIComponent((await whatsapp.getAttribute('href')) ?? '')).toContain('me gustaría contratarte para un proyecto')
+  await expect(contactSheet.getByRole('link', { name: /@santi_grispo/ })).toHaveAttribute('href', 'https://www.instagram.com/santi_grispo/')
+  await expect(contactSheet.getByText(/3329676310/).first()).toBeVisible()
+  await expect(contactSheet.getByRole('link', { name: /GitHub/ })).toHaveCount(0)
+
+  await contactSheet.getByRole('button', { name: 'Cerrar' }).click()
+  await expect(contactSheet).toHaveCount(0)
+})
+
 test('la vista tradicional conserva acceso a los proyectos', async ({ page }) => {
   await page.goto('/')
   const traditionalButton = page.getByRole('button', { name: 'Vista 2D' })
   if (await traditionalButton.isVisible()) await traditionalButton.click()
   await expect(page.getByText('Una ruta clara por')).toBeVisible()
   await expect(page.getByText('SITRAM — Sistema Interno de Transporte Municipal')).toBeVisible()
+  await expect(page.getByRole('link', { name: /Escribime por WhatsApp/ })).toHaveAttribute('href', /^https:\/\/wa\.me\/5493329676310\?text=/)
+  await expect(page.getByRole('link', { name: /@santi_grispo/ })).toHaveAttribute('href', 'https://www.instagram.com/santi_grispo/')
 })
