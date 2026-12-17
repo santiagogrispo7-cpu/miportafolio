@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Compass, ExternalLink, Github, Grid2X2, Info, Instagram, LayoutGrid, Maximize2, Menu, MessageCircle, MousePointer2, Sparkles, UserRound, X } from 'lucide-react'
+import { Compass, ExternalLink, Github, Grid2X2, Hand, Info, Instagram, Keyboard, LayoutGrid, Maximize2, Menu, MessageCircle, MousePointer2, Sparkles, UserRound, X } from 'lucide-react'
 import { about, contact, githubProfile, plannedZones, projects, type Project } from '../data/projects'
 import { usePortfolioStore, type MobileTab } from '../store/portfolio'
 
@@ -50,7 +50,10 @@ export default function PortfolioHud({ selectedProject, onSelectProject, onOpenP
       <h1>Santiago<br /><em>Grispo.</em></h1>
       <p className="intro-role">Desarrollador de software</p>
       <p className="intro-copy">Transformo ideas en soluciones digitales.<br />Explorá mis proyectos y conocé lo que puedo desarrollar para tu negocio.</p>
-      <div className="intro-hint"><MousePointer2 size={16} /> Deslizá para recorrer <span>·</span> Tocá un edificio</div>
+      <div className="intro-hint">
+        <span className="hint-desktop"><Keyboard size={15} aria-hidden="true" /><kbd>←</kbd><kbd>→</kbd> orbitar <i>·</i> <kbd>↑</kbd><kbd>↓</kbd> zoom <i>·</i> tocá un edificio</span>
+        <span className="hint-touch"><Hand size={15} aria-hidden="true" /> Arrastrá para orbitar <i>·</i> Pellizcá para zoom <i>·</i> tocá un edificio</span>
+      </div>
     </section>
 
     <nav className="zone-nav" aria-label="Zonas del mapa"><div className="nav-label"><Compass size={13} /> Recorrido</div><button className={activeZone === 'welcome' ? 'active' : ''} onClick={() => goTo('welcome')}><span className="nav-number">00</span> Inicio</button>{projects.map((project, index) => <button key={project.id} className={selectedProject?.id === project.id ? 'active' : ''} onClick={() => selectFromMenu(project)}><span className="nav-number">0{index + 1}</span> {project.shortName}</button>)}<button className={activeZone === 'about' ? 'active' : ''} onClick={() => goTo('about')}><span className="nav-number">05</span> Sobre mí</button><button className={activeZone === 'contact' ? 'active' : ''} onClick={() => goTo('contact')}><span className="nav-number">06</span> Contacto</button></nav>

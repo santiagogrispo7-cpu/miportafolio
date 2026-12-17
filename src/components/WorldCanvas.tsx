@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls, PerformanceMonitor, Sparkles } from '@react-three/drei'
+import { PerformanceMonitor, Sparkles } from '@react-three/drei'
 import * as THREE from 'three'
 import { plannedZones, projects, type BuildingType, type Project } from '../data/projects'
 import { usePortfolioStore } from '../store/portfolio'
@@ -9,8 +9,6 @@ type WorldCanvasProps = {
   onProjectSelect: (project: Project) => void
   onWebglError: () => void
 }
-
-type OrbitControlsLike = { target: THREE.Vector3; update: () => void; enabled: boolean }
 
 function Ground() {
   const streets = useMemo(() => Array.from({ length: 7 }, (_, index) => index - 3), [])
@@ -53,6 +51,18 @@ type MutablePositionRef = { current: THREE.Vector3 }
 const WALK_SPEED = 2.75
 const STAND_DISTANCE = 1.55
 const WELCOME_CAMERA = [6, 4.6, 6] as const
+const MIN_ZOOM = 0.68
+const MAX_ZOOM = 1.4
+const MIN_TILT = -0.55
+const MAX_TILT = 0.35
+const MIN_PHI = 0.42
+const MAX_PHI = Math.PI / 2.12 - 0.03
+const KEYBOARD_ROTATE_SPEED = 1.35
+const KEYBOARD_ZOOM_SPEED = 0.85
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
+}
 
 function getFocusPoint(selectedProjectId: string | null, activeZone: string): [number, number, number] | null {
   const project = projects.find((item) => item.id === selectedProjectId)
@@ -489,7 +499,7 @@ function ProjectBuilding({ project, onSelect }: { project: Project; onSelect: (p
     <group
       ref={group}
       position={project.position}
-      onClick={(event) => { event.stopPropagation(); onSelect(project) }}
+      onClick={(event) => { event.stopPropagation(); if (event.delta > 6) return; onSelect(project) }}
       onPointerOver={(event) => { event.stopPropagation(); setHovered(true); document.body.style.cursor = 'pointer' }}
       onPointerOut={() => { setHovered(false); document.body.style.cursor = 'default' }}
     >
@@ -537,14 +547,124 @@ function ZoneLandmark({ position, color }: { position: [number, number, number];
 }
 
 function CameraRig({ avatarPosition }: { avatarPosition: MutablePositionRef }) {
-  const { camera } = useThree()
-  const controls = useThree((state) => state.controls) as unknown as OrbitControlsLike | undefined
+  const camera = useThree((state) => state.camera)
+  const gl = useThree((state) => state.gl)
   const selectedProjectId = usePortfolioStore((state) => state.selectedProjectId)
   const activeZone = usePortfolioStore((state) => state.activeZone)
   const reducedMotion = usePortfolioStore((state) => state.reducedMotion)
   const destination = useMemo(() => new THREE.Vector3(), [])
   const target = useMemo(() => new THREE.Vector3(), [])
-  useFrame(() => {
+  const smoothedTarget = useMemo(() => new THREE.Vector3(0, 0.65, 0), [])
+  const baseOffset = useMemo(() => new THREE.Vector3(), [])
+  const orbitOffset = useMemo(() => new THREE.Vector3(), [])
+  const spherical = useMemo(() => new THREE.Spherical(), [])
+  const yaw = useRef(0)
+  const tilt = useRef(0)
+  const zoom = useRef(1)
+  const yawTarget = useRef(0)
+  const tiltTarget = useRef(0)
+  const zoomTarget = useRef(1)
+  const keys = useRef(new Set<string>())
+  const lastSnapshot = useRef('')
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (usePortfolioStore.getState().previewOpen) return
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      const element = event.target as HTMLElement | null
+      if (element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.tagName === 'SELECT' || element.isContentEditable)) return
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.preventDefault()
+        keys.current.add(event.key)
+      }
+    }
+    const onKeyUp = (event: KeyboardEvent) => { keys.current.delete(event.key) }
+    const clearKeys = () => keys.current.clear()
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', clearKeys)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', clearKeys)
+      keys.current.clear()
+    }
+  }, [])
+
+  useEffect(() => {
+    const element = gl.domElement
+    element.style.touchAction = 'none'
+    const pointers = new Map<number, { x: number; y: number }>()
+    let pinchStartDistance = 0
+    let pinchStartZoom = 1
+    const getPinchDistance = () => {
+      const [first, second] = [...pointers.values()]
+      return first && second ? Math.hypot(first.x - second.x, first.y - second.y) : 0
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      if (usePortfolioStore.getState().previewOpen) return
+      if (event.pointerType === 'mouse' && event.button !== 0) return
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      try { element.setPointerCapture(event.pointerId) } catch { /* pointer capture can fail if the pointer already ended */ }
+      if (pointers.size === 2) {
+        pinchStartDistance = getPinchDistance()
+        pinchStartZoom = zoomTarget.current
+      }
+    }
+    const onPointerMove = (event: PointerEvent) => {
+      const previous = pointers.get(event.pointerId)
+      if (!previous) return
+      const current = { x: event.clientX, y: event.clientY }
+      if (pointers.size === 1) {
+        const dx = current.x - previous.x
+        const dy = current.y - previous.y
+        const sensitivity = event.pointerType === 'mouse' ? 0.0052 : 0.0068
+        yawTarget.current -= dx * sensitivity
+        tiltTarget.current = clamp(tiltTarget.current - dy * sensitivity * 0.75, MIN_TILT, MAX_TILT)
+      }
+      pointers.set(event.pointerId, current)
+      if (pointers.size === 2 && pinchStartDistance > 0) {
+        const distance = getPinchDistance()
+        if (distance > 0) zoomTarget.current = clamp(pinchStartZoom * (pinchStartDistance / distance), MIN_ZOOM, MAX_ZOOM)
+      }
+    }
+    const releasePointer = (event: PointerEvent) => {
+      pointers.delete(event.pointerId)
+      if (pointers.size < 2) pinchStartDistance = 0
+    }
+    const onWheel = (event: WheelEvent) => {
+      if (usePortfolioStore.getState().previewOpen) return
+      event.preventDefault()
+      zoomTarget.current = clamp(zoomTarget.current * Math.exp(event.deltaY * 0.0012), MIN_ZOOM, MAX_ZOOM)
+    }
+    element.addEventListener('pointerdown', onPointerDown)
+    element.addEventListener('pointermove', onPointerMove)
+    element.addEventListener('pointerup', releasePointer)
+    element.addEventListener('pointercancel', releasePointer)
+    element.addEventListener('lostpointercapture', releasePointer)
+    element.addEventListener('wheel', onWheel, { passive: false })
+    return () => {
+      element.removeEventListener('pointerdown', onPointerDown)
+      element.removeEventListener('pointermove', onPointerMove)
+      element.removeEventListener('pointerup', releasePointer)
+      element.removeEventListener('pointercancel', releasePointer)
+      element.removeEventListener('lostpointercapture', releasePointer)
+      element.removeEventListener('wheel', onWheel)
+    }
+  }, [gl])
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05)
+    if (keys.current.has('ArrowLeft')) yawTarget.current += KEYBOARD_ROTATE_SPEED * dt
+    if (keys.current.has('ArrowRight')) yawTarget.current -= KEYBOARD_ROTATE_SPEED * dt
+    if (keys.current.has('ArrowUp')) zoomTarget.current = clamp(zoomTarget.current - KEYBOARD_ZOOM_SPEED * dt, MIN_ZOOM, MAX_ZOOM)
+    if (keys.current.has('ArrowDown')) zoomTarget.current = clamp(zoomTarget.current + KEYBOARD_ZOOM_SPEED * dt, MIN_ZOOM, MAX_ZOOM)
+
+    const ease = reducedMotion ? 1 : 1 - Math.exp(-dt * 12)
+    yaw.current += (yawTarget.current - yaw.current) * ease
+    tilt.current += (tiltTarget.current - tilt.current) * ease
+    zoom.current += (zoomTarget.current - zoom.current) * ease
+
     const focus = getFocusPoint(selectedProjectId, activeZone)
     const avatar = avatarPosition.current
     if (focus) {
@@ -561,9 +681,28 @@ function CameraRig({ avatarPosition }: { avatarPosition: MutablePositionRef }) {
       target.set(0, 0.65, 0)
       destination.set(WELCOME_CAMERA[0], WELCOME_CAMERA[1], WELCOME_CAMERA[2])
     }
+
+    baseOffset.copy(destination).sub(target)
+    spherical.setFromVector3(baseOffset)
+    orbitOffset.setFromSphericalCoords(
+      clamp(spherical.radius * zoom.current, 4, 14),
+      clamp(spherical.phi + tilt.current, MIN_PHI, MAX_PHI),
+      spherical.theta + yaw.current,
+    )
+    destination.copy(target).add(orbitOffset)
+
     const smoothing = reducedMotion ? 1 : 0.085
     camera.position.lerp(destination, smoothing)
-    if (controls) { controls.target.lerp(target, smoothing); controls.update() }
+    smoothedTarget.lerp(target, smoothing)
+    camera.lookAt(smoothedTarget)
+
+    const snapshot = `${yaw.current.toFixed(3)}:${tilt.current.toFixed(3)}:${zoom.current.toFixed(3)}`
+    if (snapshot !== lastSnapshot.current) {
+      lastSnapshot.current = snapshot
+      gl.domElement.dataset.cameraYaw = yaw.current.toFixed(3)
+      gl.domElement.dataset.cameraTilt = tilt.current.toFixed(3)
+      gl.domElement.dataset.cameraZoom = zoom.current.toFixed(3)
+    }
   })
   return null
 }
@@ -572,7 +711,6 @@ function Scene({ onProjectSelect }: { onProjectSelect: (project: Project) => voi
   const setActiveZone = usePortfolioStore((state) => state.setActiveZone)
   const setSelectedProject = usePortfolioStore((state) => state.setSelectedProject)
   const setMobileTab = usePortfolioStore((state) => state.setMobileTab)
-  const previewOpen = usePortfolioStore((state) => state.previewOpen)
   const avatarPosition = useRef(new THREE.Vector3())
   const goToZone = (zoneId: string) => {
     setActiveZone(zoneId)
@@ -587,9 +725,8 @@ function Scene({ onProjectSelect }: { onProjectSelect: (project: Project) => voi
     <Ground />
     <Avatar positionRef={avatarPosition} />
     {projects.map((project) => <ProjectBuilding key={project.id} project={project} onSelect={onProjectSelect} />)}
-    {plannedZones.map((zone) => <group key={zone.id} onClick={() => goToZone(zone.id)}><ZoneLandmark position={zone.position} color={zone.color} /></group>)}
+    {plannedZones.map((zone) => <group key={zone.id} onClick={(event) => { if (event.delta > 6) return; goToZone(zone.id) }}><ZoneLandmark position={zone.position} color={zone.color} /></group>)}
     <Sparkles count={52} scale={[16, 4, 16]} size={1.25} speed={0.16} color="#d7ff5f" />
-    <OrbitControls makeDefault enabled={!previewOpen} enableDamping dampingFactor={0.09} minDistance={4.2} maxDistance={13} maxPolarAngle={Math.PI / 2.12} regress />
     <CameraRig avatarPosition={avatarPosition} />
   </>
 }

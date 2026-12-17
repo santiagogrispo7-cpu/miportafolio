@@ -119,3 +119,61 @@ test('la vista tradicional conserva acceso a los proyectos', async ({ page }) =>
   await expect(page.getByRole('link', { name: /Escribime por WhatsApp/ })).toHaveAttribute('href', /^https:\/\/wa\.me\/5493329676310\?text=/)
   await expect(page.getByRole('link', { name: /@santi_grispo/ })).toHaveAttribute('href', 'https://www.instagram.com/santi_grispo/')
 })
+
+test('permite manejar la cámara 3D con flechas en escritorio y con gestos táctiles en móvil', async ({ page }, testInfo) => {
+  test.setTimeout(60_000)
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  const canvas = page.locator('canvas')
+  await expect(canvas).toBeVisible({ timeout: 20_000 })
+  const readCamera = async () => ({
+    yaw: Number(await canvas.getAttribute('data-camera-yaw')),
+    tilt: Number(await canvas.getAttribute('data-camera-tilt')),
+    zoom: Number(await canvas.getAttribute('data-camera-zoom')),
+  })
+  await expect.poll(async () => canvas.getAttribute('data-camera-yaw')).not.toBeNull()
+  const initial = await readCamera()
+  expect(initial).toEqual({ yaw: 0, tilt: 0, zoom: 1 })
+
+  const touch = Boolean(testInfo.project.use.hasTouch)
+  if (touch) {
+    await expect(page.locator('.hint-touch')).toBeVisible()
+    await expect(page.locator('.hint-desktop')).toBeHidden()
+    const client = await page.context().newCDPSession(page)
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 280, y: 470, id: 1 }] })
+    for (let step = 1; step <= 8; step++) {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 280 - step * 14, y: 470 + step * 4, id: 1 }] })
+      await page.waitForTimeout(20)
+    }
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(async () => Math.abs((await readCamera()).yaw - initial.yaw)).toBeGreaterThan(0.2)
+    await expect.poll(async () => Math.abs((await readCamera()).tilt - initial.tilt)).toBeGreaterThan(0.05)
+    expect(await page.locator('.project-panel').count()).toBe(0)
+
+    const zoomBeforePinch = (await readCamera()).zoom
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 165, y: 480, id: 1 }, { x: 225, y: 480, id: 2 }] })
+    for (let step = 1; step <= 6; step++) {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 165 - step * 10, y: 480, id: 1 }, { x: 225 + step * 10, y: 480, id: 2 }] })
+      await page.waitForTimeout(25)
+    }
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(async () => zoomBeforePinch - (await readCamera()).zoom).toBeGreaterThan(0.08)
+  } else {
+    await expect(page.locator('.hint-desktop')).toBeVisible()
+    await page.keyboard.down('ArrowRight')
+    await page.waitForTimeout(450)
+    await page.keyboard.up('ArrowRight')
+    await expect.poll(async () => (await readCamera()).yaw).toBeLessThan(-0.2)
+    await page.keyboard.down('ArrowLeft')
+    await page.waitForTimeout(750)
+    await page.keyboard.up('ArrowLeft')
+    await expect.poll(async () => (await readCamera()).yaw).toBeGreaterThan(0.05)
+    await page.keyboard.down('ArrowUp')
+    await page.waitForTimeout(450)
+    await page.keyboard.up('ArrowUp')
+    await expect.poll(async () => (await readCamera()).zoom).toBeLessThan(0.85)
+    await page.keyboard.down('ArrowDown')
+    await page.waitForTimeout(700)
+    await page.keyboard.up('ArrowDown')
+    await expect.poll(async () => (await readCamera()).zoom).toBeGreaterThan(1.05)
+  }
+})
