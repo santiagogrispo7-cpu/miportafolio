@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Compass, ExternalLink, Github, Grid2X2, Info, Instagram, LayoutGrid, Maximize2, Menu, MessageCircle, MousePointer2, Sparkles, UserRound, X } from 'lucide-react'
-import { contact, githubProfile, plannedZones, projects, type Project } from '../data/projects'
+import { about, contact, githubProfile, plannedZones, projects, type Project } from '../data/projects'
 import { usePortfolioStore, type MobileTab } from '../store/portfolio'
 
 type PortfolioHudProps = {
@@ -75,14 +75,14 @@ function ProjectDirectory({ onSelect, onClose }: { onSelect: (project: Project) 
 }
 
 function InfoSheet({ type, onClose }: { type: 'about' | 'contact'; onClose: () => void }) {
-  const about = type === 'about'
-  return <section className="info-sheet" aria-label={about ? 'Sobre Santiago' : 'Contacto'}>
+  const isAbout = type === 'about'
+  return <section className="info-sheet" aria-label={isAbout ? 'Sobre Santiago' : 'Contacto'}>
     <button className="close-button" onClick={onClose} aria-label="Cerrar"><X size={20} /></button>
-    <p className="kicker">{about ? 'Sobre mí' : 'Contacto'}</p>
-    <h2>{about ? <>Ideas claras.<br /><em>Productos útiles.</em></> : <>¿Tenés una idea<br /><em>para construir?</em></>}</h2>
-    {about ? <>
-      <p>Soy Santiago Grispo, tengo 18 años y soy Técnico en Programación. Desarrollo software y soluciones digitales: interfaces web, experiencias interactivas y automatizaciones. Trabajo desde Baradero, Buenos Aires, y me enfoco en convertir ideas en productos claros, útiles y bien hechos.</p>
-      <div className="service-pills"><span>Interfaces web</span><span>Experiencias digitales</span><span>Automatización</span></div>
+    <p className="kicker">{isAbout ? 'Sobre mí' : 'Contacto'}</p>
+    <h2>{isAbout ? <>Ideas claras.<br /><em>Productos útiles.</em></> : <>¿Tenés una idea<br /><em>para construir?</em></>}</h2>
+    {isAbout ? <>
+      <p>{about.intro}</p>
+      <div className="service-pills">{about.pills.map((pill) => <span key={pill}>{pill}</span>)}</div>
       <a className="secondary-link" style={{ marginTop: 16 }} href={githubProfile} target="_blank" rel="noreferrer"><Github size={15} /> Mi perfil de GitHub</a>
     </> : <>
       <p>Contame qué querés resolver. Escribime directo por WhatsApp y arrancamos con una primera versión concreta.</p>

@@ -132,7 +132,7 @@ function Avatar({ positionRef }: { positionRef: MutablePositionRef }) {
     positionRef.current.set(current.x, 0, current.z)
 
     const ease = 1 - Math.exp(-dt * 11)
-    const swing = walking ? Math.sin(stride.current) * 0.72 : 0
+    const swing = walking ? Math.sin(stride.current) * 0.65 : 0
     if (legLeft.current) legLeft.current.rotation.x += (swing - legLeft.current.rotation.x) * ease
     if (legRight.current) legRight.current.rotation.x += (-swing - legRight.current.rotation.x) * ease
     if (armLeft.current) armLeft.current.rotation.x += (-swing * 0.65 - armLeft.current.rotation.x) * ease
@@ -151,52 +151,158 @@ function Avatar({ positionRef }: { positionRef: MutablePositionRef }) {
   return (
     <group ref={root}>
       <mesh ref={ring} position={[0, 0.02, 0]} rotation-x={-Math.PI / 2}>
-        <torusGeometry args={[0.44, 0.022, 8, 40]} />
-        <meshBasicMaterial color="#d7ff5f" transparent opacity={0.55} />
+        <torusGeometry args={[0.46, 0.022, 8, 40]} />
+        <meshBasicMaterial color="#d7ff5f" transparent opacity={0.5} />
       </mesh>
+
+      <mesh castShadow position={[0, 0.46, 0]}>
+        <cylinderGeometry args={[0.17, 0.165, 0.11, 16]} />
+        <meshStandardMaterial color="#3d5f82" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.505, 0]}>
+        <cylinderGeometry args={[0.173, 0.173, 0.026, 16]} />
+        <meshStandardMaterial color="#1c2733" roughness={0.7} />
+      </mesh>
+
       <group ref={body} position={[0, 0.44, 0]}>
-        <mesh castShadow position={[0, 0.34, 0]}>
-          <capsuleGeometry args={[0.19, 0.28, 6, 14]} />
-          <meshStandardMaterial color="#d7ff5f" emissive="#516421" emissiveIntensity={0.45} roughness={0.38} />
+        <mesh castShadow position={[0, 0.22, 0]}>
+          <cylinderGeometry args={[0.235, 0.29, 0.42, 18]} />
+          <meshStandardMaterial color="#ece5d4" roughness={0.85} />
         </mesh>
-        <mesh castShadow position={[0, 0.84, 0]}>
-          <icosahedronGeometry args={[0.2, 1]} />
-          <meshStandardMaterial color="#efffe1" emissive="#7a9550" emissiveIntensity={0.25} roughness={0.35} />
+        <mesh castShadow position={[0, 0.41, 0]} rotation-z={Math.PI / 2}>
+          <capsuleGeometry args={[0.085, 0.28, 4, 12]} />
+          <meshStandardMaterial color="#ece5d4" roughness={0.85} />
         </mesh>
-        <mesh position={[-0.062, 0.875, 0.176]}><sphereGeometry args={[0.03, 10, 10]} /><meshBasicMaterial color="#0b1815" /></mesh>
-        <mesh position={[0.062, 0.875, 0.176]}><sphereGeometry args={[0.03, 10, 10]} /><meshBasicMaterial color="#0b1815" /></mesh>
-        <group ref={armLeft} position={[-0.245, 0.54, 0]} rotation-z={-0.16}>
-          <mesh castShadow position={[0, -0.13, 0]}>
-            <capsuleGeometry args={[0.048, 0.19, 4, 10]} />
-            <meshStandardMaterial color="#b7e04a" emissive="#42561c" emissiveIntensity={0.35} roughness={0.45} />
+        <mesh position={[0, 0.015, 0]}>
+          <cylinderGeometry args={[0.295, 0.295, 0.035, 18]} />
+          <meshStandardMaterial color="#d8d0bd" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 0.29, 0.256]} rotation-z={Math.PI / 4}>
+          <boxGeometry args={[0.07, 0.07, 0.006]} />
+          <meshStandardMaterial color="#d7ff5f" emissive="#516421" emissiveIntensity={0.3} roughness={0.5} />
+        </mesh>
+
+        <mesh castShadow position={[0, 0.51, 0]}>
+          <cylinderGeometry args={[0.065, 0.07, 0.18, 12]} />
+          <meshStandardMaterial color="#e2ad84" roughness={0.6} />
+        </mesh>
+        <mesh castShadow position={[0, 0.82, 0]}>
+          <icosahedronGeometry args={[0.205, 1]} />
+          <meshStandardMaterial color="#e2ad84" roughness={0.6} />
+        </mesh>
+        <mesh castShadow position={[0, 0.83, -0.005]}>
+          <sphereGeometry args={[0.212, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshStandardMaterial color="#2b211b" roughness={0.85} />
+        </mesh>
+        <mesh position={[-0.2, 0.81, 0]} scale={[0.6, 1, 0.8]}>
+          <sphereGeometry args={[0.04, 10, 10]} />
+          <meshStandardMaterial color="#e2ad84" roughness={0.6} />
+        </mesh>
+        <mesh position={[0.2, 0.81, 0]} scale={[0.6, 1, 0.8]}>
+          <sphereGeometry args={[0.04, 10, 10]} />
+          <meshStandardMaterial color="#e2ad84" roughness={0.6} />
+        </mesh>
+        <mesh position={[-0.062, 0.8, 0.192]}><sphereGeometry args={[0.026, 10, 10]} /><meshBasicMaterial color="#101915" /></mesh>
+        <mesh position={[0.062, 0.8, 0.192]}><sphereGeometry args={[0.026, 10, 10]} /><meshBasicMaterial color="#101915" /></mesh>
+        <mesh position={[0, 0.775, 0.2]}><sphereGeometry args={[0.022, 8, 8]} /><meshStandardMaterial color="#d29b72" roughness={0.6} /></mesh>
+        <mesh position={[0, 0.745, 0.188]} rotation-z={Math.PI}>
+          <torusGeometry args={[0.04, 0.007, 6, 14, Math.PI]} />
+          <meshBasicMaterial color="#7c4b3a" />
+        </mesh>
+
+        <group ref={armLeft} position={[-0.28, 0.4, 0]} rotation-z={-0.14}>
+          <mesh castShadow position={[0, -0.055, 0]}>
+            <cylinderGeometry args={[0.095, 0.082, 0.17, 12]} />
+            <meshStandardMaterial color="#ece5d4" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, -0.135, 0]}>
+            <cylinderGeometry args={[0.084, 0.084, 0.022, 12]} />
+            <meshStandardMaterial color="#d8d0bd" roughness={0.9} />
+          </mesh>
+          <mesh castShadow position={[0, -0.245, 0]}>
+            <capsuleGeometry args={[0.04, 0.19, 4, 10]} />
+            <meshStandardMaterial color="#e2ad84" roughness={0.6} />
+          </mesh>
+          <mesh castShadow position={[0, -0.39, 0]}>
+            <sphereGeometry args={[0.048, 12, 12]} />
+            <meshStandardMaterial color="#e2ad84" roughness={0.6} />
           </mesh>
         </group>
-        <group ref={armRight} position={[0.245, 0.54, 0]} rotation-z={0.16}>
-          <mesh castShadow position={[0, -0.13, 0]}>
-            <capsuleGeometry args={[0.048, 0.19, 4, 10]} />
-            <meshStandardMaterial color="#b7e04a" emissive="#42561c" emissiveIntensity={0.35} roughness={0.45} />
+        <group ref={armRight} position={[0.28, 0.4, 0]} rotation-z={0.14}>
+          <mesh castShadow position={[0, -0.055, 0]}>
+            <cylinderGeometry args={[0.095, 0.082, 0.17, 12]} />
+            <meshStandardMaterial color="#ece5d4" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, -0.135, 0]}>
+            <cylinderGeometry args={[0.084, 0.084, 0.022, 12]} />
+            <meshStandardMaterial color="#d8d0bd" roughness={0.9} />
+          </mesh>
+          <mesh castShadow position={[0, -0.245, 0]}>
+            <capsuleGeometry args={[0.04, 0.19, 4, 10]} />
+            <meshStandardMaterial color="#e2ad84" roughness={0.6} />
+          </mesh>
+          <mesh castShadow position={[0, -0.39, 0]}>
+            <sphereGeometry args={[0.048, 12, 12]} />
+            <meshStandardMaterial color="#e2ad84" roughness={0.6} />
           </mesh>
         </group>
       </group>
-      <group ref={legLeft} position={[-0.095, 0.44, 0]}>
-        <mesh castShadow position={[0, -0.17, 0]}>
-          <capsuleGeometry args={[0.056, 0.27, 4, 10]} />
-          <meshStandardMaterial color="#b7e04a" emissive="#42561c" emissiveIntensity={0.32} roughness={0.45} />
+
+      <group ref={legLeft} position={[-0.105, 0.44, 0]}>
+        <mesh castShadow position={[0, -0.115, 0]}>
+          <cylinderGeometry args={[0.085, 0.075, 0.35, 12]} />
+          <meshStandardMaterial color="#3d5f82" roughness={0.9} />
         </mesh>
-        <mesh castShadow position={[0, -0.35, 0.035]}>
-          <boxGeometry args={[0.115, 0.07, 0.18]} />
-          <meshStandardMaterial color="#172528" roughness={0.5} />
+        <mesh position={[0, -0.275, 0]}>
+          <cylinderGeometry args={[0.085, 0.085, 0.03, 12]} />
+          <meshStandardMaterial color="#50759a" roughness={0.85} />
         </mesh>
+        <mesh castShadow position={[0, -0.368, 0.05]}>
+          <boxGeometry args={[0.145, 0.034, 0.235]} />
+          <meshStandardMaterial color="#f2efe5" roughness={0.75} />
+        </mesh>
+        <mesh castShadow position={[0, -0.315, 0.045]}>
+          <boxGeometry args={[0.13, 0.072, 0.21]} />
+          <meshStandardMaterial color="#202b36" roughness={0.55} />
+        </mesh>
+        <mesh position={[0, -0.304, 0.05]}>
+          <boxGeometry args={[0.134, 0.014, 0.14]} />
+          <meshStandardMaterial color="#f2efe5" roughness={0.7} />
+        </mesh>
+        {[0.07, 0.095, 0.12].map((laceZ) => (
+          <mesh key={laceZ} position={[0, -0.276, laceZ]}>
+            <boxGeometry args={[0.062, 0.006, 0.01]} />
+            <meshStandardMaterial color="#f2efe5" roughness={0.7} />
+          </mesh>
+        ))}
       </group>
-      <group ref={legRight} position={[0.095, 0.44, 0]}>
-        <mesh castShadow position={[0, -0.17, 0]}>
-          <capsuleGeometry args={[0.056, 0.27, 4, 10]} />
-          <meshStandardMaterial color="#b7e04a" emissive="#42561c" emissiveIntensity={0.32} roughness={0.45} />
+      <group ref={legRight} position={[0.105, 0.44, 0]}>
+        <mesh castShadow position={[0, -0.115, 0]}>
+          <cylinderGeometry args={[0.085, 0.075, 0.35, 12]} />
+          <meshStandardMaterial color="#3d5f82" roughness={0.9} />
         </mesh>
-        <mesh castShadow position={[0, -0.35, 0.035]}>
-          <boxGeometry args={[0.115, 0.07, 0.18]} />
-          <meshStandardMaterial color="#172528" roughness={0.5} />
+        <mesh position={[0, -0.275, 0]}>
+          <cylinderGeometry args={[0.085, 0.085, 0.03, 12]} />
+          <meshStandardMaterial color="#50759a" roughness={0.85} />
         </mesh>
+        <mesh castShadow position={[0, -0.368, 0.05]}>
+          <boxGeometry args={[0.145, 0.034, 0.235]} />
+          <meshStandardMaterial color="#f2efe5" roughness={0.75} />
+        </mesh>
+        <mesh castShadow position={[0, -0.315, 0.045]}>
+          <boxGeometry args={[0.13, 0.072, 0.21]} />
+          <meshStandardMaterial color="#202b36" roughness={0.55} />
+        </mesh>
+        <mesh position={[0, -0.304, 0.05]}>
+          <boxGeometry args={[0.134, 0.014, 0.14]} />
+          <meshStandardMaterial color="#f2efe5" roughness={0.7} />
+        </mesh>
+        {[0.07, 0.095, 0.12].map((laceZ) => (
+          <mesh key={laceZ} position={[0, -0.276, laceZ]}>
+            <boxGeometry args={[0.062, 0.006, 0.01]} />
+            <meshStandardMaterial color="#f2efe5" roughness={0.7} />
+          </mesh>
+        ))}
       </group>
     </group>
   )

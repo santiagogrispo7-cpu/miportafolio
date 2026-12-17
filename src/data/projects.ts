@@ -123,6 +123,17 @@ export const plannedZones = [
 
 export const githubProfile = 'https://github.com/santiagogrispo7-cpu'
 
+export const about = {
+  intro: 'Soy Santiago Grispo, tengo 18 años y soy Técnico en Programación. Desarrollo software y soluciones digitales: interfaces web, experiencias interactivas y automatizaciones. Trabajo desde Baradero, Buenos Aires, y me enfoco en convertir ideas en productos claros, útiles y bien hechos.',
+  pills: ['Interfaces web', 'Experiencias digitales', 'Automatización'],
+}
+
+export const services = [
+  { title: 'Interfaces web', description: 'Sitios y aplicaciones claras, rápidas y responsive, pensadas para que tu negocio se entienda y se use sin fricción.' },
+  { title: 'Experiencias digitales', description: 'Recorridos interactivos, visualizaciones y piezas web que hacen que una idea se sienta cercana y memorable.' },
+  { title: 'Automatización', description: 'Herramientas y flujos que ordenan tareas repetitivas para que puedas dedicar el tiempo a lo importante.' },
+]
+
 const whatsappMessage = '¡Hola Santiago! Vi tu portfolio y me gustaría contratarte para un proyecto.'
 
 export const contact = {
