@@ -120,60 +120,158 @@ test('la vista tradicional conserva acceso a los proyectos', async ({ page }) =>
   await expect(page.getByRole('link', { name: /@santi_grispo/ })).toHaveAttribute('href', 'https://www.instagram.com/santi_grispo/')
 })
 
-test('permite manejar la cámara 3D con flechas en escritorio y con gestos táctiles en móvil', async ({ page }, testInfo) => {
+test('permite manejar al personaje con flechas en escritorio y con joystick táctil en móvil', async ({ page }, testInfo) => {
   test.setTimeout(60_000)
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   const canvas = page.locator('canvas')
   await expect(canvas).toBeVisible({ timeout: 20_000 })
-  const readCamera = async () => ({
+  const readAvatar = async () => ({
+    x: Number(await canvas.getAttribute('data-avatar-x')),
+    z: Number(await canvas.getAttribute('data-avatar-z')),
+    heading: Number(await canvas.getAttribute('data-avatar-heading')),
+    moving: await canvas.getAttribute('data-avatar-moving'),
+    mode: await canvas.getAttribute('data-avatar-mode'),
     yaw: Number(await canvas.getAttribute('data-camera-yaw')),
     tilt: Number(await canvas.getAttribute('data-camera-tilt')),
     zoom: Number(await canvas.getAttribute('data-camera-zoom')),
   })
-  await expect.poll(async () => canvas.getAttribute('data-camera-yaw')).not.toBeNull()
-  const initial = await readCamera()
-  expect(initial).toEqual({ yaw: 0, tilt: 0, zoom: 1 })
+  await expect.poll(async () => canvas.getAttribute('data-avatar-mode'), { timeout: 15_000 }).not.toBeNull()
+  const initial = await readAvatar()
+  expect(initial.mode).toBe('auto')
+  expect(initial.moving).toBe('false')
+  expect(Math.abs(initial.x)).toBeLessThan(0.05)
+  expect(Math.abs(initial.z)).toBeLessThan(0.05)
+  expect({ yaw: initial.yaw, tilt: initial.tilt, zoom: initial.zoom }).toEqual({ yaw: 0, tilt: 0, zoom: 1 })
 
   const touch = Boolean(testInfo.project.use.hasTouch)
   if (touch) {
     await expect(page.locator('.hint-touch')).toBeVisible()
     await expect(page.locator('.hint-desktop')).toBeHidden()
+    const pad = page.locator('.joystick-pad')
+    await expect(pad).toBeVisible()
     const client = await page.context().newCDPSession(page)
+
+    const box = await pad.boundingBox()
+    expect(box).not.toBeNull()
+    const cx = box!.x + box!.width / 2
+    const cy = box!.y + box!.height / 2
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cx, y: cy + 18, id: 1 }] })
+    for (let step = 1; step <= 6; step++) {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: cx, y: cy + 18 - step * 8, id: 1 }] })
+      await page.waitForTimeout(25)
+    }
+    await expect.poll(async () => (await readAvatar()).mode).toBe('manual')
+    await expect.poll(async () => (await readAvatar()).moving).toBe('true')
+    await expect(pad).toHaveClass(/is-active/)
+    await page.waitForTimeout(500)
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(async () => (await readAvatar()).moving).toBe('false')
+    const afterJoystick = await readAvatar()
+    expect(Math.hypot(afterJoystick.x, afterJoystick.z)).toBeGreaterThan(0.4)
+    expect(afterJoystick.x).toBeLessThan(-0.2)
+    expect(afterJoystick.z).toBeLessThan(-0.2)
+    expect(afterJoystick.yaw).toBe(0)
+    await expect(pad).not.toHaveClass(/is-active/)
+    await expect(page.locator('.joystick-knob')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
+    await page.waitForTimeout(250)
+    const settled = await readAvatar()
+    expect(Math.hypot(settled.x - afterJoystick.x, settled.z - afterJoystick.z)).toBeLessThan(0.05)
+
     await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 280, y: 470, id: 1 }] })
     for (let step = 1; step <= 8; step++) {
       await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 280 - step * 14, y: 470 + step * 4, id: 1 }] })
       await page.waitForTimeout(20)
     }
     await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await expect.poll(async () => Math.abs((await readCamera()).yaw - initial.yaw)).toBeGreaterThan(0.2)
-    await expect.poll(async () => Math.abs((await readCamera()).tilt - initial.tilt)).toBeGreaterThan(0.05)
+    await expect.poll(async () => Math.abs((await readAvatar()).yaw - settled.yaw)).toBeGreaterThan(0.2)
+    await expect.poll(async () => Math.abs((await readAvatar()).tilt - settled.tilt)).toBeGreaterThan(0.05)
     expect(await page.locator('.project-panel').count()).toBe(0)
 
-    const zoomBeforePinch = (await readCamera()).zoom
+    const zoomBeforePinch = (await readAvatar()).zoom
     await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 165, y: 480, id: 1 }, { x: 225, y: 480, id: 2 }] })
     for (let step = 1; step <= 6; step++) {
       await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 165 - step * 10, y: 480, id: 1 }, { x: 225 + step * 10, y: 480, id: 2 }] })
       await page.waitForTimeout(25)
     }
     await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await expect.poll(async () => zoomBeforePinch - (await readCamera()).zoom).toBeGreaterThan(0.08)
+    await expect.poll(async () => zoomBeforePinch - (await readAvatar()).zoom).toBeGreaterThan(0.08)
+    const afterCamera = await readAvatar()
+    expect(Math.hypot(afterCamera.x - settled.x, afterCamera.z - settled.z)).toBeLessThan(0.05)
+    expect(afterCamera.mode).toBe('manual')
+
+    await selectProject(page, /Rulito/)
+    await expect(page.locator('.project-panel')).toBeVisible()
+    await expect(page.locator('.touch-joystick')).toHaveCount(0)
+    await expect.poll(async () => (await readAvatar()).mode).toBe('auto')
+    await expect.poll(async () => {
+      const avatar = await readAvatar()
+      return Math.hypot(avatar.x - afterCamera.x, avatar.z - afterCamera.z)
+    }, { timeout: 10_000 }).toBeGreaterThan(0.5)
+    await expect.poll(async () => {
+      const avatar = await readAvatar()
+      return avatar.moving === 'false' && Math.hypot(avatar.x - 2.655, avatar.z - 1.975) < 0.06
+    }, { timeout: 12_000 }).toBe(true)
   } else {
     await expect(page.locator('.hint-desktop')).toBeVisible()
-    await page.keyboard.down('ArrowRight')
-    await page.waitForTimeout(450)
-    await page.keyboard.up('ArrowRight')
-    await expect.poll(async () => (await readCamera()).yaw).toBeLessThan(-0.2)
-    await page.keyboard.down('ArrowLeft')
-    await page.waitForTimeout(750)
-    await page.keyboard.up('ArrowLeft')
-    await expect.poll(async () => (await readCamera()).yaw).toBeGreaterThan(0.05)
+    await expect(page.locator('.hint-touch')).toBeHidden()
+    await expect(page.locator('.touch-joystick')).toBeHidden()
+
     await page.keyboard.down('ArrowUp')
-    await page.waitForTimeout(450)
+    await page.waitForTimeout(550)
     await page.keyboard.up('ArrowUp')
-    await expect.poll(async () => (await readCamera()).zoom).toBeLessThan(0.85)
-    await page.keyboard.down('ArrowDown')
-    await page.waitForTimeout(700)
-    await page.keyboard.up('ArrowDown')
-    await expect.poll(async () => (await readCamera()).zoom).toBeGreaterThan(1.05)
+    await expect.poll(async () => (await readAvatar()).moving).toBe('false')
+    const forward = await readAvatar()
+    expect(forward.mode).toBe('manual')
+    expect(forward.x).toBeLessThan(-0.35)
+    expect(forward.z).toBeLessThan(-0.35)
+    expect(Math.abs(forward.x - forward.z)).toBeLessThan(0.3)
+    expect(forward.yaw).toBe(0)
+    expect(forward.zoom).toBe(1)
+
+    await page.keyboard.down('ArrowRight')
+    await page.waitForTimeout(420)
+    await page.keyboard.up('ArrowRight')
+    await expect.poll(async () => (await readAvatar()).moving).toBe('false')
+    const afterRight = await readAvatar()
+    expect(afterRight.x - forward.x).toBeGreaterThan(0.3)
+    expect(afterRight.z - forward.z).toBeLessThan(-0.3)
+
+    await page.keyboard.down('KeyD')
+    await page.waitForTimeout(350)
+    await page.keyboard.up('KeyD')
+    await expect.poll(async () => (await readAvatar()).moving).toBe('false')
+    const afterD = await readAvatar()
+    expect(afterD.x).toBeGreaterThan(afterRight.x + 0.2)
+
+    const box = await canvas.boundingBox()
+    expect(box).not.toBeNull()
+    await page.mouse.move(box!.x + box!.width * 0.62, box!.y + box!.height * 0.72)
+    await page.mouse.down()
+    for (let step = 1; step <= 8; step++) {
+      await page.mouse.move(box!.x + box!.width * 0.62 - step * 14, box!.y + box!.height * 0.72 + step * 4)
+      await page.waitForTimeout(16)
+    }
+    await page.mouse.up()
+    await expect.poll(async () => Math.abs((await readAvatar()).yaw - afterD.yaw)).toBeGreaterThan(0.2)
+    await expect.poll(async () => Math.abs((await readAvatar()).tilt - afterD.tilt)).toBeGreaterThan(0.04)
+    const zoomBeforeWheel = (await readAvatar()).zoom
+    await page.mouse.wheel(0, -240)
+    await expect.poll(async () => zoomBeforeWheel - (await readAvatar()).zoom).toBeGreaterThan(0.05)
+    const afterCamera = await readAvatar()
+    expect(Math.hypot(afterCamera.x - afterD.x, afterCamera.z - afterD.z)).toBeLessThan(0.05)
+    expect(afterCamera.mode).toBe('manual')
+    expect(await page.locator('.project-panel').count()).toBe(0)
+
+    await selectProject(page, /JC Barber/)
+    await expect(page.locator('.project-panel')).toBeVisible()
+    await expect.poll(async () => (await readAvatar()).mode).toBe('auto')
+    await expect.poll(async () => {
+      const avatar = await readAvatar()
+      return Math.hypot(avatar.x - afterCamera.x, avatar.z - afterCamera.z)
+    }, { timeout: 10_000 }).toBeGreaterThan(0.5)
+    await expect.poll(async () => {
+      const avatar = await readAvatar()
+      return avatar.moving === 'false' && Math.hypot(avatar.x - 2.692, avatar.z + 0.973) < 0.06
+    }, { timeout: 12_000 }).toBe(true)
   }
 })

@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
-import { Compass, ExternalLink, Github, Grid2X2, Hand, Info, Instagram, Keyboard, LayoutGrid, Maximize2, Menu, MessageCircle, MousePointer2, Sparkles, UserRound, X } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { Compass, ExternalLink, Github, Grid2X2, Info, Instagram, Keyboard, LayoutGrid, Maximize2, Menu, MessageCircle, Move, MousePointer2, Sparkles, UserRound, X } from 'lucide-react'
 import { about, contact, githubProfile, plannedZones, projects, type Project } from '../data/projects'
+import { setTouchMove } from '../lib/moveInput'
 import { usePortfolioStore, type MobileTab } from '../store/portfolio'
 
 type PortfolioHudProps = {
@@ -16,21 +17,24 @@ export default function PortfolioHud({ selectedProject, onSelectProject, onOpenP
   const viewMode = usePortfolioStore((state) => state.viewMode)
   const activeZone = usePortfolioStore((state) => state.activeZone)
   const mobileTab = usePortfolioStore((state) => state.mobileTab)
+  const previewOpen = usePortfolioStore((state) => state.previewOpen)
   const setActiveZone = usePortfolioStore((state) => state.setActiveZone)
   const setViewMode = usePortfolioStore((state) => state.setViewMode)
   const setSelectedProject = usePortfolioStore((state) => state.setSelectedProject)
+  const setManualControl = usePortfolioStore((state) => state.setManualControl)
   const setMobileTab = usePortfolioStore((state) => state.setMobileTab)
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') { setSelectedProject(null); setMobileTab('explorar'); setActiveZone('welcome') } }
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') { setManualControl(false); setSelectedProject(null); setMobileTab('explorar'); setActiveZone('welcome') } }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [setActiveZone, setMobileTab, setSelectedProject])
+  }, [setActiveZone, setManualControl, setMobileTab, setSelectedProject])
 
-  const goTo = (zone: string) => { setActiveZone(zone); setSelectedProject(null); setMobileTab(zone === 'welcome' ? 'inicio' : 'explorar') }
-  const selectFromMenu = (project: Project) => { onSelectProject(project); setActiveZone('welcome'); setMobileTab('explorar') }
-  const closeInfoSheet = () => { setMobileTab('explorar'); setActiveZone('welcome') }
+  const goTo = (zone: string) => { setManualControl(false); setActiveZone(zone); setSelectedProject(null); setMobileTab(zone === 'welcome' ? 'inicio' : 'explorar') }
+  const selectFromMenu = (project: Project) => { setManualControl(false); onSelectProject(project); setActiveZone('welcome'); setMobileTab('explorar') }
+  const closeInfoSheet = () => { setManualControl(false); setMobileTab('explorar'); setActiveZone('welcome') }
   const handleMobileTab = (tab: MobileTab) => {
+    setManualControl(false)
     setMobileTab(tab)
     setSelectedProject(null)
     if (tab === 'sobre-mi') setActiveZone('about')
@@ -38,6 +42,7 @@ export default function PortfolioHud({ selectedProject, onSelectProject, onOpenP
     else setActiveZone('welcome')
   }
   const infoSheet: 'about' | 'contact' | null = activeZone === 'about' || activeZone === 'contact' ? activeZone : null
+  const joystickVisible = viewMode === 'world' && !selectedProject && mobileTab !== 'proyectos' && !infoSheet && !previewOpen
 
   return <div className="hud" aria-live="polite">
     <header className="topbar">
@@ -51,8 +56,8 @@ export default function PortfolioHud({ selectedProject, onSelectProject, onOpenP
       <p className="intro-role">Desarrollador de software</p>
       <p className="intro-copy">Transformo ideas en soluciones digitales.<br />Explorá mis proyectos y conocé lo que puedo desarrollar para tu negocio.</p>
       <div className="intro-hint">
-        <span className="hint-desktop"><Keyboard size={15} aria-hidden="true" /><kbd>←</kbd><kbd>→</kbd> orbitar <i>·</i> <kbd>↑</kbd><kbd>↓</kbd> zoom <i>·</i> tocá un edificio</span>
-        <span className="hint-touch"><Hand size={15} aria-hidden="true" /> Arrastrá para orbitar <i>·</i> Pellizcá para zoom <i>·</i> tocá un edificio</span>
+        <span className="hint-desktop"><Keyboard size={15} aria-hidden="true" /><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> caminar <i>·</i> arrastrá para cámara <i>·</i> rueda zoom</span>
+        <span className="hint-touch"><Move size={15} aria-hidden="true" /> Joystick para caminar <i>·</i> arrastrá para cámara <i>·</i> pellizcá zoom</span>
       </div>
     </section>
 
@@ -64,6 +69,7 @@ export default function PortfolioHud({ selectedProject, onSelectProject, onOpenP
     {mobileTab === 'proyectos' && <ProjectDirectory onSelect={selectFromMenu} onClose={() => setMobileTab('explorar')} />}
     {infoSheet && <InfoSheet type={infoSheet} onClose={closeInfoSheet} />}
     {!webglAvailable && <FallbackNotice onRetryWorld={onRetryWorld} />}
+    {joystickVisible && <TouchJoystick />}
     <MobileNav active={mobileTab} onChange={handleMobileTab} />
     <footer className="footer-bar"><span><span className="footer-key">01</span> Construido con curiosidad</span><a href={githubProfile} target="_blank" rel="noreferrer"><Github size={14} /> Perfil de GitHub</a><span className="footer-coords">BUENOS AIRES / ARGENTINA</span></footer>
   </div>
@@ -101,6 +107,75 @@ function InfoSheet({ type, onClose }: { type: 'about' | 'contact'; onClose: () =
 function MobileNav({ active, onChange }: { active: MobileTab; onChange: (tab: MobileTab) => void }) {
   const items: { id: MobileTab; label: string; icon: typeof Compass }[] = [{ id: 'inicio', label: 'Inicio', icon: Compass }, { id: 'explorar', label: 'Explorar', icon: MousePointer2 }, { id: 'proyectos', label: 'Proyectos', icon: Grid2X2 }, { id: 'sobre-mi', label: 'Sobre mí', icon: UserRound }, { id: 'contacto', label: 'Contacto', icon: Info }]
   return <nav className="mobile-nav" aria-label="Navegación principal móvil">{items.map(({ id, label, icon: Icon }) => <button key={id} className={active === id ? 'active' : ''} onClick={() => onChange(id)}><Icon size={18} strokeWidth={active === id ? 2.2 : 1.7} /><span>{label}</span></button>)}</nav>
+}
+
+function TouchJoystick() {
+  const padRef = useRef<HTMLDivElement>(null)
+  const knobRef = useRef<HTMLSpanElement>(null)
+  const activePointer = useRef<number | null>(null)
+  const setManualControl = usePortfolioStore((state) => state.setManualControl)
+
+  const centerKnob = () => { if (knobRef.current) knobRef.current.style.transform = 'translate(0px, 0px)' }
+  const release = () => {
+    activePointer.current = null
+    setTouchMove(0, 0)
+    centerKnob()
+    padRef.current?.classList.remove('is-active')
+  }
+
+  useEffect(() => {
+    const onBlur = () => release()
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('blur', onBlur)
+      setTouchMove(0, 0)
+    }
+  }, [])
+
+  const updateFromPointer = (clientX: number, clientY: number) => {
+    const pad = padRef.current
+    if (!pad) return
+    const rect = pad.getBoundingClientRect()
+    const radius = rect.width / 2 - 10
+    const dx = clientX - (rect.left + rect.width / 2)
+    const dy = clientY - (rect.top + rect.height / 2)
+    const distance = Math.hypot(dx, dy)
+    const scale = distance > radius && distance > 0 ? radius / distance : 1
+    const x = dx * scale
+    const y = dy * scale
+    if (knobRef.current) knobRef.current.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+    setTouchMove(x / radius, -y / radius)
+  }
+
+  return (
+    <div className="touch-joystick" role="group" aria-label="Control táctil para caminar">
+      <div
+        ref={padRef}
+        className="joystick-pad"
+        onPointerDown={(event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          activePointer.current = event.pointerId
+          try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* pointer capture puede fallar si el puntero ya terminó */ }
+          event.currentTarget.classList.add('is-active')
+          setManualControl(true)
+          updateFromPointer(event.clientX, event.clientY)
+        }}
+        onPointerMove={(event) => {
+          if (activePointer.current !== event.pointerId) return
+          event.preventDefault()
+          updateFromPointer(event.clientX, event.clientY)
+        }}
+        onPointerUp={(event) => { if (activePointer.current === event.pointerId) release() }}
+        onPointerCancel={(event) => { if (activePointer.current === event.pointerId) release() }}
+        onLostPointerCapture={(event) => { if (activePointer.current === event.pointerId) release() }}
+      >
+        <span className="joystick-ring" aria-hidden="true" />
+        <span ref={knobRef} className="joystick-knob" aria-hidden="true" />
+      </div>
+      <span className="joystick-caption">Caminar</span>
+    </div>
+  )
 }
 
 function FallbackNotice({ onRetryWorld }: { onRetryWorld: () => void }) {

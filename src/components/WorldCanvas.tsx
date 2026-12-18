@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerformanceMonitor, Sparkles } from '@react-three/drei'
 import * as THREE from 'three'
 import { plannedZones, projects, type BuildingType, type Project } from '../data/projects'
+import { touchMove } from '../lib/moveInput'
 import { usePortfolioStore } from '../store/portfolio'
 
 type WorldCanvasProps = {
@@ -47,8 +48,10 @@ function Ground() {
 }
 
 type MutablePositionRef = { current: THREE.Vector3 }
+type MutableNumberRef = { current: number }
 
 const WALK_SPEED = 2.75
+const MANUAL_SPEED = 3.35
 const STAND_DISTANCE = 1.55
 const WELCOME_CAMERA = [6, 4.6, 6] as const
 const MIN_ZOOM = 0.68
@@ -57,8 +60,42 @@ const MIN_TILT = -0.55
 const MAX_TILT = 0.35
 const MIN_PHI = 0.42
 const MAX_PHI = Math.PI / 2.12 - 0.03
-const KEYBOARD_ROTATE_SPEED = 1.35
-const KEYBOARD_ZOOM_SPEED = 0.85
+const MANUAL_RADIUS = 7.75
+const PROJECT_COLLISION_RADIUS = 1.32
+const ZONE_COLLISION_RADIUS = 1.05
+const WELCOME_THETA = Math.atan2(WELCOME_CAMERA[0], WELCOME_CAMERA[2])
+
+const obstacles = [
+  ...projects.map((project) => ({ x: project.position[0], z: project.position[2], radius: PROJECT_COLLISION_RADIUS })),
+  ...plannedZones.map((zone) => ({ x: zone.position[0], z: zone.position[2], radius: ZONE_COLLISION_RADIUS })),
+]
+
+function resolveManualPosition(x: number, z: number) {
+  let px = x
+  let pz = z
+  for (let pass = 0; pass < 2; pass++) {
+    for (const obstacle of obstacles) {
+      const dx = px - obstacle.x
+      const dz = pz - obstacle.z
+      const distance = Math.hypot(dx, dz)
+      if (distance < obstacle.radius) {
+        if (distance < 0.0001) {
+          px = obstacle.x + obstacle.radius
+          pz = obstacle.z
+        } else {
+          px = obstacle.x + (dx / distance) * obstacle.radius
+          pz = obstacle.z + (dz / distance) * obstacle.radius
+        }
+      }
+    }
+  }
+  const radius = Math.hypot(px, pz)
+  if (radius > MANUAL_RADIUS) {
+    px = (px / radius) * MANUAL_RADIUS
+    pz = (pz / radius) * MANUAL_RADIUS
+  }
+  return { x: px, z: pz }
+}
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
@@ -87,7 +124,13 @@ function shortestAngleDelta(from: number, to: number) {
   return diff
 }
 
-function Avatar({ positionRef }: { positionRef: MutablePositionRef }) {
+const MANUAL_KEYS: Record<string, string> = {
+  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+}
+
+function Avatar({ positionRef, cameraYawRef }: { positionRef: MutablePositionRef; cameraYawRef: MutableNumberRef }) {
+  const gl = useThree((state) => state.gl)
   const root = useRef<THREE.Group>(null)
   const body = useRef<THREE.Group>(null)
   const legLeft = useRef<THREE.Group>(null)
@@ -101,6 +144,36 @@ function Avatar({ positionRef }: { positionRef: MutablePositionRef }) {
   const position = useRef(new THREE.Vector3())
   const heading = useRef(0)
   const stride = useRef(0)
+  const keys = useRef(new Set<string>())
+  const lastSnapshot = useRef('')
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const store = usePortfolioStore.getState()
+      if (store.previewOpen || event.altKey || event.ctrlKey || event.metaKey) return
+      const element = event.target as HTMLElement | null
+      if (element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.tagName === 'SELECT' || element.isContentEditable)) return
+      const direction = MANUAL_KEYS[event.code]
+      if (!direction) return
+      if (event.code.startsWith('Arrow')) event.preventDefault()
+      keys.current.add(direction)
+      if (!store.manualControl) store.setManualControl(true)
+    }
+    const onKeyUp = (event: KeyboardEvent) => {
+      const direction = MANUAL_KEYS[event.code]
+      if (direction) keys.current.delete(direction)
+    }
+    const clearKeys = () => keys.current.clear()
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', clearKeys)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', clearKeys)
+      keys.current.clear()
+    }
+  }, [])
 
   useFrame((state, delta) => {
     if (!root.current) return
@@ -108,29 +181,59 @@ function Avatar({ positionRef }: { positionRef: MutablePositionRef }) {
     const point = getFocusPoint(selectedProjectId, activeZone)
     const stand = getStandPoint(point)
     const current = position.current
-    const dx = stand.x - current.x
-    const dz = stand.z - current.z
-    const distance = Math.hypot(dx, dz)
+    const manual = usePortfolioStore.getState().manualControl
     let walking = false
 
-    if (distance > 0.01) {
-      if (reducedMotion) {
-        current.x = stand.x
-        current.z = stand.z
-      } else {
-        const step = Math.min(WALK_SPEED * dt, distance)
-        current.x += (dx / distance) * step
-        current.z += (dz / distance) * step
-        heading.current += shortestAngleDelta(heading.current, Math.atan2(dx, dz)) * Math.min(1, dt * 9)
+    if (manual) {
+      const activeKeys = keys.current
+      let inputX = 0
+      let inputZ = 0
+      if (activeKeys.has('up')) inputZ += 1
+      if (activeKeys.has('down')) inputZ -= 1
+      if (activeKeys.has('left')) inputX -= 1
+      if (activeKeys.has('right')) inputX += 1
+      inputX += touchMove.x
+      inputZ += touchMove.y
+      const magnitude = Math.hypot(inputX, inputZ)
+      if (magnitude > 0.12) {
+        const amount = magnitude > 1 ? 1 / magnitude : 1
+        const theta = WELCOME_THETA + cameraYawRef.current
+        const forwardX = -Math.sin(theta)
+        const forwardZ = -Math.cos(theta)
+        const rightX = -forwardZ
+        const rightZ = forwardX
+        const moveX = (rightX * inputX + forwardX * inputZ) * amount
+        const moveZ = (rightZ * inputX + forwardZ * inputZ) * amount
+        const next = resolveManualPosition(current.x + moveX * MANUAL_SPEED * dt, current.z + moveZ * MANUAL_SPEED * dt)
+        current.x = next.x
+        current.z = next.z
+        heading.current += shortestAngleDelta(heading.current, Math.atan2(moveX, moveZ)) * Math.min(1, dt * 12)
         stride.current += dt * 10
         walking = true
       }
-    } else if (!reducedMotion) {
-      const lookAt = point ?? [4, 0, 4]
-      const lookX = lookAt[0] - current.x
-      const lookZ = lookAt[2] - current.z
-      if (Math.hypot(lookX, lookZ) > 0.05) {
-        heading.current += shortestAngleDelta(heading.current, Math.atan2(lookX, lookZ)) * Math.min(1, dt * 5)
+    } else {
+      const dx = stand.x - current.x
+      const dz = stand.z - current.z
+      const distance = Math.hypot(dx, dz)
+      if (distance > 0.01) {
+        if (reducedMotion) {
+          current.x = stand.x
+          current.z = stand.z
+        } else {
+          const step = Math.min(WALK_SPEED * dt, distance)
+          current.x += (dx / distance) * step
+          current.z += (dz / distance) * step
+          heading.current += shortestAngleDelta(heading.current, Math.atan2(dx, dz)) * Math.min(1, dt * 9)
+          stride.current += dt * 10
+          walking = true
+        }
+      } else if (!reducedMotion) {
+        const lookAt = point ?? [4, 0, 4]
+        const lookX = lookAt[0] - current.x
+        const lookZ = lookAt[2] - current.z
+        if (Math.hypot(lookX, lookZ) > 0.05) {
+          heading.current += shortestAngleDelta(heading.current, Math.atan2(lookX, lookZ)) * Math.min(1, dt * 5)
+        }
       }
     }
 
@@ -140,6 +243,17 @@ function Avatar({ positionRef }: { positionRef: MutablePositionRef }) {
     root.current.position.set(current.x, groundY - 0.055, current.z)
     root.current.rotation.y = heading.current
     positionRef.current.set(current.x, 0, current.z)
+
+    const canvas = gl.domElement
+    const snapshot = `${current.x.toFixed(2)}:${current.z.toFixed(2)}:${heading.current.toFixed(2)}:${walking}:${manual}`
+    if (snapshot !== lastSnapshot.current) {
+      lastSnapshot.current = snapshot
+      canvas.dataset.avatarX = current.x.toFixed(3)
+      canvas.dataset.avatarZ = current.z.toFixed(3)
+      canvas.dataset.avatarHeading = heading.current.toFixed(3)
+      canvas.dataset.avatarMoving = walking ? 'true' : 'false'
+      canvas.dataset.avatarMode = manual ? 'manual' : 'auto'
+    }
 
     const ease = 1 - Math.exp(-dt * 11)
     const swing = walking ? Math.sin(stride.current) * 0.65 : 0
@@ -546,7 +660,7 @@ function ZoneLandmark({ position, color }: { position: [number, number, number];
   return <group ref={ref} position={position}><mesh position={[0, 0.3, 0]}><coneGeometry args={[0.62, 0.58, 5]} /><meshStandardMaterial color="#183531" emissive={color} emissiveIntensity={0.22} roughness={0.85} /></mesh><mesh position={[0, 0.76, 0]}><torusGeometry args={[0.38, 0.032, 8, 24]} /><meshBasicMaterial color={color} transparent opacity={0.7} /></mesh></group>
 }
 
-function CameraRig({ avatarPosition }: { avatarPosition: MutablePositionRef }) {
+function CameraRig({ avatarPosition, cameraYawRef }: { avatarPosition: MutablePositionRef; cameraYawRef: MutableNumberRef }) {
   const camera = useThree((state) => state.camera)
   const gl = useThree((state) => state.gl)
   const selectedProjectId = usePortfolioStore((state) => state.selectedProjectId)
@@ -564,32 +678,7 @@ function CameraRig({ avatarPosition }: { avatarPosition: MutablePositionRef }) {
   const yawTarget = useRef(0)
   const tiltTarget = useRef(0)
   const zoomTarget = useRef(1)
-  const keys = useRef(new Set<string>())
   const lastSnapshot = useRef('')
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (usePortfolioStore.getState().previewOpen) return
-      if (event.altKey || event.ctrlKey || event.metaKey) return
-      const element = event.target as HTMLElement | null
-      if (element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.tagName === 'SELECT' || element.isContentEditable)) return
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-        event.preventDefault()
-        keys.current.add(event.key)
-      }
-    }
-    const onKeyUp = (event: KeyboardEvent) => { keys.current.delete(event.key) }
-    const clearKeys = () => keys.current.clear()
-    window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('keyup', onKeyUp)
-    window.addEventListener('blur', clearKeys)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('keyup', onKeyUp)
-      window.removeEventListener('blur', clearKeys)
-      keys.current.clear()
-    }
-  }, [])
 
   useEffect(() => {
     const element = gl.domElement
@@ -655,19 +744,19 @@ function CameraRig({ avatarPosition }: { avatarPosition: MutablePositionRef }) {
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
-    if (keys.current.has('ArrowLeft')) yawTarget.current += KEYBOARD_ROTATE_SPEED * dt
-    if (keys.current.has('ArrowRight')) yawTarget.current -= KEYBOARD_ROTATE_SPEED * dt
-    if (keys.current.has('ArrowUp')) zoomTarget.current = clamp(zoomTarget.current - KEYBOARD_ZOOM_SPEED * dt, MIN_ZOOM, MAX_ZOOM)
-    if (keys.current.has('ArrowDown')) zoomTarget.current = clamp(zoomTarget.current + KEYBOARD_ZOOM_SPEED * dt, MIN_ZOOM, MAX_ZOOM)
-
     const ease = reducedMotion ? 1 : 1 - Math.exp(-dt * 12)
     yaw.current += (yawTarget.current - yaw.current) * ease
     tilt.current += (tiltTarget.current - tilt.current) * ease
     zoom.current += (zoomTarget.current - zoom.current) * ease
+    cameraYawRef.current = yaw.current
 
     const focus = getFocusPoint(selectedProjectId, activeZone)
     const avatar = avatarPosition.current
-    if (focus) {
+    const manual = usePortfolioStore.getState().manualControl
+    if (manual) {
+      target.set(avatar.x, 0.65, avatar.z)
+      destination.set(avatar.x + WELCOME_CAMERA[0], WELCOME_CAMERA[1], avatar.z + WELCOME_CAMERA[2])
+    } else if (focus) {
       const focusLength = Math.hypot(focus[0], focus[2]) || 1
       const radialX = focus[0] / focusLength
       const radialZ = focus[2] / focusLength
@@ -710,9 +799,12 @@ function CameraRig({ avatarPosition }: { avatarPosition: MutablePositionRef }) {
 function Scene({ onProjectSelect }: { onProjectSelect: (project: Project) => void }) {
   const setActiveZone = usePortfolioStore((state) => state.setActiveZone)
   const setSelectedProject = usePortfolioStore((state) => state.setSelectedProject)
+  const setManualControl = usePortfolioStore((state) => state.setManualControl)
   const setMobileTab = usePortfolioStore((state) => state.setMobileTab)
   const avatarPosition = useRef(new THREE.Vector3())
+  const cameraYaw = useRef(0)
   const goToZone = (zoneId: string) => {
+    setManualControl(false)
     setActiveZone(zoneId)
     setSelectedProject(null)
     setMobileTab(zoneId === 'about' ? 'sobre-mi' : zoneId === 'contact' ? 'contacto' : 'explorar')
@@ -723,11 +815,11 @@ function Scene({ onProjectSelect }: { onProjectSelect: (project: Project) => voi
     <directionalLight position={[4, 7, 3]} intensity={2.4} color="#fff1d3" castShadow shadow-mapSize={[768, 768]} />
     <pointLight position={[-4, 2, -2]} intensity={6} distance={10} color="#7eb8ff" /><pointLight position={[4, 2, -1]} intensity={6} distance={10} color="#e9bf82" />
     <Ground />
-    <Avatar positionRef={avatarPosition} />
+    <Avatar positionRef={avatarPosition} cameraYawRef={cameraYaw} />
     {projects.map((project) => <ProjectBuilding key={project.id} project={project} onSelect={onProjectSelect} />)}
     {plannedZones.map((zone) => <group key={zone.id} onClick={(event) => { if (event.delta > 6) return; goToZone(zone.id) }}><ZoneLandmark position={zone.position} color={zone.color} /></group>)}
     <Sparkles count={52} scale={[16, 4, 16]} size={1.25} speed={0.16} color="#d7ff5f" />
-    <CameraRig avatarPosition={avatarPosition} />
+    <CameraRig avatarPosition={avatarPosition} cameraYawRef={cameraYaw} />
   </>
 }
 
